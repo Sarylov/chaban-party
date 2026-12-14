@@ -60,6 +60,31 @@ async function gestures(p) {
   assert((await pos()) === 3 && !errors.length, 'rapid swipes');
   console.log('swipes OK');
 }
+async function checkRowAlignment(p) {
+  const initialSize = p.viewportSize();
+  for (const [width, height] of [
+    [390, 844],
+    [615, 1261],
+    [1366, 768],
+    [2560, 1330],
+  ]) {
+    await p.setViewportSize({ width, height });
+    const offsets = await p.locator('.team0 .lane:has(.unit)').evaluateAll((lanes) =>
+      lanes.map((lane) => {
+        const cards = lane.querySelectorAll('.unit');
+        const first = cards[0].getBoundingClientRect();
+        const last = cards[cards.length - 1].getBoundingClientRect();
+        const row = lane.getBoundingClientRect();
+        return (first.left + last.right - row.left - row.right) / 2;
+      }),
+    );
+    if (offsets.length < 2 || offsets.some((x) => Math.abs(x) > 0.5)) {
+      throw Error(`Card centres at ${width}px are off by ${offsets.join(', ')}px`);
+    }
+  }
+  await p.setViewportSize(initialSize);
+  console.log('row alignment with and without weather OK');
+}
 async function game(p) {
   const assert = (ok, t) => {
     if (!ok) throw Error(t);
@@ -152,6 +177,11 @@ async function game(p) {
   await pause(280);
   assert((await count('.team0 .lane.r2 .unit')) === 1, 'drag to field');
   await wait('#pass:enabled');
+  await drag('.handcard[data-id="5"]', '.team0 .lane.r0');
+  await wait('.team0 .lane.frost .unit');
+  await p.mouse.move(0, 0);
+  await wait('#pass:enabled');
+  await checkRowAlignment(p);
   await click('.station.bottom .leader');
   await click('#activateLeader');
   await wait('.team0 .boost');

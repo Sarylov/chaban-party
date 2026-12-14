@@ -55,6 +55,10 @@ main > #board::before {
   gap: var(--space);
 }
 #board .team .lane {
+  --score-size: clamp(23px, min(5dvh, 5.6vw), 42px);
+  --score-inset: clamp(5px, 1.15vw, 19px);
+  --row-icon-width: clamp(36px, 8.4vw, 85px);
+  --row-sidebar: calc(var(--score-inset) + var(--score-size) + var(--row-icon-width));
   display: flex;
   align-items: center;
   padding: 0;
@@ -78,12 +82,12 @@ main > #board::before {
 #board .team .laneScore {
   position: static;
   transform: none;
-  --ring: clamp(23px, min(5dvh, 5.6vw), 42px);
-  margin: 0 0 0 clamp(5px, 1.15vw, 19px);
+  --ring: var(--score-size);
+  margin: 0 0 0 var(--score-inset);
   color: #e2c99e;
 }
 #board .team .laneName {
-  width: clamp(36px, 8.4vw, 85px);
+  width: var(--row-icon-width);
   border-right: 1px solid #4d3b2b;
   height: 64%;
   gap: 2px;
@@ -100,7 +104,8 @@ main > #board::before {
 }
 #board .team .played {
   gap: clamp(2px, 0.38vw, 6px);
-  padding: 2px 4px;
+  /* Справа оставляем столько же места, сколько занимают счёт и значок слева. */
+  padding: 2px calc(var(--row-sidebar) + 4px) 2px 4px;
   min-width: 0;
   height: 100%;
 }
@@ -116,13 +121,11 @@ main > #board::before {
 }
 #board .weatherMark {
   left: auto;
-  right: 1%;
-  font-size: clamp(14px, 2.6dvh, 24px);
+  right: var(--score-inset);
+  width: var(--score-size);
+  font-size: min(clamp(14px, 2.6dvh, 24px), calc(var(--score-size) * 0.75));
   z-index: 3;
   pointer-events: none;
-}
-#board .frost .played {
-  padding-right: clamp(24px, 4.6dvh, 46px);
 }
 #matchDock {
   display: grid;
