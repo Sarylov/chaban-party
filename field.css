@@ -1,0 +1,55 @@
+/* Настройки */
+header .settings{position:relative}
+#settingsBtn{width:clamp(34px,4.7vh,46px);aspect-ratio:1;color:#dbb57c}
+#settingsBtn svg{width:56%;height:56%;stroke-width:1.55}
+#settingsBtn:hover,#settingsBtn[aria-expanded=true]{background:#2b2118;color:#ffce80}
+#settingsMenu{
+ position:absolute;z-index:10;top:calc(100% + 6px);right:0;
+ display:grid;gap:2px;width:210px;padding:6px;border:1px solid #6d5032;border-radius:12px;
+ background:#191411;box-shadow:0 12px 30px #000b
+}
+#settingsMenu button{
+ justify-content:flex-start;gap:12px;width:100%;height:43px;padding:0 13px;
+ border:0;border-radius:7px;color:#edddc5;font:500 16px/1.2 var(--ui)
+}
+#settingsMenu button:hover,#settingsMenu button:focus-visible{background:#302418;color:#ffe1a1}
+#settingsMenu button svg{width:20px;height:20px;color:#e3b46d}
+@media(min-width:901px){
+ #settingsMenu{left:0;right:auto}
+ header .top{justify-content:flex-start;padding-left:clamp(10px,1.4vw,25px)}
+}
+@media(max-width:900px){header{position:relative;z-index:6}#settingsBtn{width:38px}}
+
+/* Знак умения на картах, в подсказке и в окне просмотра */
+.small .ability{
+ position:absolute;right:34%;bottom:2%;width:30cqw;aspect-ratio:1;display:grid;place-items:center;
+ border-radius:50%;border:1px solid #a37541;color:#211912;background:radial-gradient(#fff,#e3ded2);
+ box-shadow:0 1px 3px #0008;pointer-events:none
+}
+.ability svg,.seal em svg{width:76%;height:76%;stroke-width:2.25}
+#cardHint b{display:flex;align-items:center;gap:7px}
+#cardHint b svg{width:1.12em;height:1.12em}
+@media(max-width:900px){
+ .handcard .ability{left:3%;bottom:auto;top:31%;width:26cqw;z-index:2}
+}
+@media(max-width:620px){
+ .handcard .ability{left:auto;right:2%;top:24%;width:25cqw}
+}
+/* Ставим кнопки по верхнему и нижнему краю карт в руке. */
+@media(min-width:901px){
+ :root{--palm-width:min(calc(var(--field-width)*.093),10.75vh)}
+ :root:has(#hand>.handcard:nth-child(11)){--palm-width:min(calc(var(--field-width)*.0835),10.75vh)}
+ #hand .handcard,#hand:has(>.handcard:nth-child(11)) .handcard{width:var(--palm-width)}
+ .belt{--half-hand:calc(var(--palm-width) / 1.49);--action-height:min(clamp(36px,5.25vh,52px),calc(var(--half-hand) - 4px))}
+ .belt #pass,.belt #historyBtn{height:var(--action-height);transform:none}
+ .belt #pass{top:calc(83.7% - var(--half-hand))}
+ .belt #historyBtn{top:calc(83.7% + var(--half-hand) - var(--action-height))}
+}
+dialog.viewer::backdrop{background:rgba(7,5,4,.81);backdrop-filter:blur(6px)}
+.viewer .titlebar{position:relative;border-radius:0;padding-inline:54px;min-height:48px;display:grid;place-items:center}
+#closeViewer{position:absolute;right:clamp(6px,1.5vw,25px);top:50%;transform:translateY(-50%);width:40px;height:40px;color:#eed1a3}
+#closeViewer svg{width:24px;height:24px;stroke-width:1.9}
+#closeViewer:hover{color:#fff3dc;background:#392c1f}
+.viewer .carouselbuttons #playCard{color:#ffdc91;font-weight:600}
+
+
