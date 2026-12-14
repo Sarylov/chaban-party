@@ -1,0 +1,228 @@
+/* Поле матча. Ряды и рука выровнены по одной оси. */
+#hand {
+  border: 0;
+  outline: 0;
+  box-shadow: none;
+  background: none;
+}
+#round {
+  color: #c0a789;
+  font-size: 0.88em;
+  font-weight: 480;
+  white-space: nowrap;
+}
+.belt .state svg {
+  color: #bc8b4e;
+}
+#board .station {
+  position: relative;
+  inset: auto;
+  order: 0;
+  width: 100%;
+  height: auto;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 0;
+  font-variant-numeric: tabular-nums;
+}
+.station .total {
+  position: static;
+  transform: none;
+  width: auto;
+  color: #fff3dc;
+  line-height: 1;
+  font-weight: 630;
+  letter-spacing: -0.03em;
+}
+.station .stats {
+  justify-content: center;
+  line-height: 1;
+  font-weight: 560;
+}
+.station .handCount {
+  align-items: center;
+  gap: 0.24em;
+  line-height: 1;
+  color: #ebc484;
+  padding: 0.25em 0.12em;
+  min-width: 2.4em;
+}
+.station .handCount:hover {
+  color: #fff3d4;
+}
+.handCount svg {
+  width: 1.16em;
+  height: 1.16em;
+}
+.station .gems {
+  border: 0;
+  padding: 0;
+  gap: 0.16em !important;
+  height: auto;
+}
+.station .gems i {
+  width: 1.04em;
+  height: 1.13em;
+}
+.station .teamNote {
+  position: absolute;
+  top: calc(100% + 0.26em);
+  color: #e8bc78;
+  font-size: 0.85em;
+  font-weight: 520;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+@media (min-width: 901px) {
+  :root {
+    --rail: 14.5vw;
+    --field-start: calc(var(--rail) + 4.8vw);
+    --field-width: calc(98.25vw - var(--field-start));
+  }
+  .team .lanes,
+  .team:first-child .lanes,
+  #hand,
+  .belt .state {
+    left: var(--field-start);
+    width: var(--field-width);
+  }
+  .team .laneName {
+    width: 8%;
+  }
+  .team .laneScore {
+    left: -2.6vw;
+    font-size: clamp(15px, min(1.45vw, 2.4vh), 26px);
+  }
+  #hand .handcard {
+    width: min(9.3%, 10.75vh);
+  }
+  header {
+    width: var(--rail);
+    left: 0;
+    top: 1.5vh;
+  }
+  header .top {
+    justify-content: center;
+    width: 100%;
+  }
+  nav {
+    gap: 1vw;
+  }
+  nav button {
+    width: 2.25vw;
+    height: clamp(24px, 3.8vh, 42px);
+  }
+  nav button svg {
+    width: clamp(16px, min(1.63vw, 2.8vh), 29px);
+    height: auto;
+    aspect-ratio: 1;
+  }
+  #board .station {
+    position: absolute;
+    left: 0;
+    width: var(--rail);
+    transform: translateY(-50%);
+    font-size: clamp(13px, min(1.38vw, 2.3vh), 24px);
+  }
+  #board .station.topside {
+    top: 21%;
+  }
+  #board .station.bottom {
+    top: 56.4%;
+  }
+  #board .station .leader {
+    width: min(8vw, 12.6vh);
+    height: auto;
+    aspect-ratio: 0.716;
+  }
+  .station .leader span {
+    inset: 2px;
+  }
+  .station .leader b {
+    font-size: min(1.55vw, 2.4vh);
+  }
+  .station .total {
+    font-size: clamp(27px, min(3.2vw, 4.6vh), 64px);
+    margin: 1vh 0 0.4vh;
+  }
+  #board .station .stats {
+    font-size: inherit;
+    gap: 0.55em;
+  }
+  .belt #pass,
+  .belt #historyBtn {
+    left: calc(var(--rail) * 0.16);
+    width: calc(var(--rail) * 0.68);
+  }
+  .belt #pass {
+    top: 80.5%;
+    height: 5.25vh;
+  }
+  .belt #historyBtn {
+    top: 87%;
+    height: 4.5vh;
+  }
+}
+@media (max-width: 900px) {
+  #board {
+    margin-top: 12px;
+    --rail: clamp(72px, 18vw, 108px);
+    height: clamp(345px, 51svh, 540px);
+  }
+  #board .team {
+    grid-template-columns: var(--rail) minmax(0, 1fr);
+  }
+  #board .station {
+    align-self: center;
+    font-size: 12px;
+  }
+  #board .station .leader {
+    width: clamp(40px, 6.6svh, 74px);
+    height: auto;
+    aspect-ratio: 0.76;
+    max-width: 70%;
+  }
+  .station .total {
+    font-size: clamp(20px, 3.1svh, 34px);
+    margin: 5px 0 1px;
+  }
+  #board .station .stats {
+    gap: 4px;
+    font-size: clamp(12px, 2.3vw, 16px);
+  }
+  .station .teamNote {
+    font-size: 10px;
+  }
+  .station .handCount {
+    min-height: 25px;
+  }
+  .belt .state {
+    gap: 6px;
+    line-height: 1.12;
+  }
+  .belt .state span:last-child {
+    min-width: 0;
+  }
+  .belt .state svg {
+    height: 0.75em;
+  }
+  #board .lane.frost .weatherMark {
+    pointer-events: none;
+  }
+}
+@media (max-width: 460px) {
+  .belt .state {
+    flex-direction: column;
+    gap: 2px;
+  }
+  .belt .state svg {
+    display: none;
+  }
+  .belt .state #round {
+    font-size: 11px;
+  }
+  .team .lane .place {
+    display: none;
+  }
+}

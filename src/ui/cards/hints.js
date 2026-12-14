@@ -1,0 +1,40 @@
+import { $, esc } from '../../browser/dom.js';
+import { isWeather, describe, rows } from '../../game/catalog.js';
+import { skillIcon } from './presentation.js';
+
+function hideHint() {
+  $('#cardHint').hidden = true;
+}
+function showHint(btn, c) {
+  if (
+    !btn ||
+    !btn.isConnected ||
+    !c ||
+    $('#modal').open ||
+    document.body.classList.contains('dragging')
+  )
+    return;
+  const hint = $('#cardHint');
+  hint.innerHTML =
+    '<strong>' +
+    esc(c.name) +
+    '</strong> · ' +
+    (isWeather(c) ? 'Погода' : rows[c.r]) +
+    '<b>' +
+    skillIcon(c) +
+    esc(c.title) +
+    '</b>' +
+    describe(c);
+  hint.hidden = false;
+  const rect = btn.getBoundingClientRect(),
+    left = rect.left + rect.width / 2 - hint.offsetWidth / 2;
+  hint.style.left = Math.max(8, Math.min(innerWidth - hint.offsetWidth - 8, left)) + 'px';
+  hint.style.top = Math.max(6, rect.top - hint.offsetHeight - 14) + 'px';
+}
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') hideHint();
+});
+window.addEventListener('scroll', hideHint, true);
+window.addEventListener('resize', hideHint);
+
+export { showHint, hideHint };

@@ -1,0 +1,425 @@
+/* Поле всегда получает оставшееся место, высота не зависит от числа карт. */
+body:not(.preparing) {
+  margin: 0;
+  min-height: 0;
+}
+body main {
+  --pad: clamp(5px, 1vmin, 12px);
+  --space: clamp(4px, 0.68dvh, 9px);
+  width: 100%;
+  height: 100dvh;
+  min-height: 420px;
+  padding: var(--pad);
+  padding-bottom: max(var(--pad), env(safe-area-inset-bottom));
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  gap: var(--space);
+  margin: 0;
+  max-width: none;
+}
+main > #board {
+  display: grid;
+  grid-template-columns: 100%;
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: calc(2 * var(--space) + 2px);
+  position: relative;
+  order: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  box-shadow: none;
+  background: none;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+main > #board::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  height: 1px;
+  width: 100%;
+  background: linear-gradient(90deg, transparent, #775736 15%, #775736 85%, transparent);
+}
+#board .team {
+  display: contents;
+}
+#board .team .lanes {
+  display: grid;
+  position: static;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  gap: var(--space);
+}
+#board .team .lane {
+  display: flex;
+  align-items: center;
+  padding: 0;
+  box-shadow: none;
+  outline: none;
+  border: 1px solid #40342b;
+  border-radius: clamp(6px, 1vmin, 12px);
+  min-height: 0;
+}
+#board .team .lane.target {
+  border-color: #b6894d;
+  box-shadow: inset 0 0 15px #ce902509;
+}
+#board .team .lane.target:hover {
+  border-color: #e9b55f;
+}
+#board .team .lane::after,
+#board .laneName span {
+  display: none;
+}
+#board .team .laneScore {
+  position: static;
+  transform: none;
+  --ring: clamp(23px, min(5dvh, 5.6vw), 42px);
+  margin: 0 0 0 clamp(5px, 1.15vw, 19px);
+  color: #e2c99e;
+}
+#board .team .laneName {
+  width: clamp(36px, 8.4vw, 85px);
+  border-right: 1px solid #4d3b2b;
+  height: 64%;
+  gap: 2px;
+  flex-shrink: 0;
+}
+#board .team .laneName svg {
+  width: clamp(17px, min(5.3vw, 3.8dvh), 38px);
+  height: auto;
+  aspect-ratio: 1;
+  filter: none;
+}
+#board .team .boost .laneName svg {
+  width: clamp(14px, min(4.4vw, 2.7dvh), 32px);
+}
+#board .team .played {
+  gap: clamp(2px, 0.38vw, 6px);
+  padding: 2px 4px;
+  min-width: 0;
+  height: 100%;
+}
+#board .team .place {
+  display: none;
+}
+#board .unit {
+  height: 100%;
+  width: auto;
+  aspect-ratio: 0.745;
+  max-width: 100%;
+  border: 0;
+}
+#board .weatherMark {
+  left: auto;
+  right: 1%;
+  font-size: clamp(14px, 2.6dvh, 24px);
+  z-index: 3;
+  pointer-events: none;
+}
+#board .frost .played {
+  padding-right: clamp(24px, 4.6dvh, 46px);
+}
+#matchDock {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: center;
+  gap: calc(var(--space) + 5px) 0;
+  padding: 4px 0 2px;
+}
+#matchDock .station {
+  position: relative;
+  display: grid;
+  align-items: center;
+  justify-content: center;
+  grid-template-columns: auto auto auto;
+  grid-template-rows: auto auto;
+  gap: 1px clamp(6px, 2.2vw, 20px);
+  padding: 0 4px;
+  font-size: clamp(12px, 2.4vw, 16px);
+  font-variant-numeric: tabular-nums;
+}
+#matchDock .station.topside {
+  border-right: 1px solid #49372b;
+}
+#matchDock .station .leader {
+  position: relative;
+  inset: auto;
+  grid-column: 1;
+  grid-row: 1/3;
+  width: clamp(32px, min(8.6vw, 5.8dvh), 60px);
+  height: auto;
+  aspect-ratio: 0.78;
+  padding: 0;
+  border: 1px solid #856035;
+  border-radius: 6px;
+  box-shadow: none;
+}
+#matchDock .leader span {
+  inset: 1px;
+  border-radius: 4px;
+}
+#matchDock .leader b {
+  inset: -0.35em auto auto -0.35em;
+  font-size: clamp(10px, 2.1vw, 14px);
+}
+#matchDock .station .playerName {
+  grid-column: 2;
+  grid-row: 1;
+  color: #e3cda9;
+  line-height: 1.2;
+  font-weight: 550;
+  align-self: end;
+}
+#matchDock .station .total {
+  grid-row: 1/3;
+  grid-column: 3;
+  position: static;
+  transform: none;
+  margin: 0;
+  font: 600 clamp(21px, 5.4vw, 38px) / 1 var(--ui);
+}
+#matchDock .station .stats {
+  grid-row: 2;
+  grid-column: 2;
+  gap: 0.45em;
+  margin: 0;
+  font-size: inherit;
+  align-self: start;
+  justify-content: flex-start;
+}
+#matchDock .station .gems i {
+  width: 1em;
+  height: 1.1em;
+}
+#matchDock .station .handCount {
+  min-height: 23px;
+}
+#matchDock .station.bottom .leader {
+  grid-column: 3;
+}
+#matchDock .station.bottom .total {
+  grid-column: 1;
+}
+#matchDock .station.bottom .playerName {
+  text-align: right;
+}
+#matchDock .station.bottom .stats {
+  flex-direction: row-reverse;
+}
+#matchDock .station .teamNote {
+  position: static;
+  grid-row: 3;
+  grid-column: 1/-1;
+  font-size: 0.81em;
+  text-align: center;
+}
+#matchDock #hand {
+  display: flex;
+  position: static;
+  grid-column: 1/-1;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(3px, 0.62vw, 7px);
+  padding: 0 3px;
+  margin: 0;
+  width: 100%;
+  max-width: none;
+  height: clamp(50px, min(13.5dvh, 12.3vw), 160px);
+  min-height: 0;
+  background: none;
+}
+#matchDock #hand .handcard {
+  position: relative;
+  width: auto;
+  min-width: 0;
+  height: 100%;
+  aspect-ratio: 0.745;
+  flex: 0 1 auto;
+  margin: 0;
+  border: none;
+  border-radius: var(--radius-card);
+  background-size: cover;
+}
+#matchDock #hand .handcard.chosen,
+#matchDock #hand .handcard:hover {
+  transform: translateY(-3px);
+  outline: 2px solid #ebb452;
+  box-shadow: 0 0 10px #f7a83b7a;
+}
+body.dragging #matchDock #hand .handcard.chosen {
+  transform: none;
+  outline: none;
+}
+@media (min-width: 621px) {
+  #matchDock #hand .handcard:not(.weatherCard) span {
+    display: none;
+  }
+  #matchDock #hand .handcard i {
+    inset: auto 2% 2% auto;
+    width: 30cqw;
+    height: 30cqw;
+    font-size: 20cqw;
+  }
+  #matchDock #hand .handcard .ability {
+    inset: auto 34% 2% auto;
+    width: 30cqw;
+  }
+}
+@media (max-width: 620px) and (min-height: 570px) {
+  #matchDock #hand {
+    flex-wrap: wrap;
+    align-content: center;
+    --h: min(10.3dvh, 22.4vw);
+    height: calc(var(--h) * 2 + 5px);
+    gap: 5px;
+  }
+  #matchDock #hand .handcard {
+    height: var(--h);
+    width: calc(20% - 4px);
+    max-width: calc(var(--h) * 0.865);
+    flex: none;
+  }
+  #matchDock #hand:has(> .handcard:nth-child(11)) .handcard {
+    width: calc(16.66% - 4.2px);
+  }
+}
+@media (min-width: 1000px) {
+  #matchDock {
+    grid-template-columns: clamp(158px, 16vw, 280px) minmax(0, 1fr) clamp(158px, 16vw, 280px);
+    gap: 6px;
+    padding: 7px 0 2px;
+  }
+  #matchDock #hand {
+    grid-column: 2;
+    grid-row: 1;
+    height: min(13.7dvh, 8.25vw, 166px);
+  }
+  #matchDock .station {
+    font-size: clamp(12px, 1.1vw, 19px);
+    column-gap: clamp(6px, 1vw, 14px);
+  }
+  #matchDock .station.topside {
+    border: none;
+  }
+  #matchDock .station .total {
+    font-size: clamp(22px, 2.2vw, 36px);
+  }
+  #matchDock .station .leader {
+    width: min(4vw, 7.5dvh, 75px);
+  }
+}
+@media (max-width: 390px) {
+  #matchDock .station {
+    font-size: 11px;
+    gap: 0 4px;
+    padding-inline: 0;
+  }
+  #matchDock .station .total {
+    font-size: 19px;
+  }
+  #matchDock .station .handCount {
+    min-width: 0;
+  }
+}
+main footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  position: relative;
+  isolation: isolate;
+  z-index: 6;
+}
+main footer header {
+  background: none;
+  position: relative;
+  inset: auto;
+  height: auto;
+  width: auto;
+  border: none;
+  box-shadow: none;
+  flex: none;
+}
+main footer #settingsBtn {
+  width: clamp(34px, 5dvh, 45px);
+}
+main footer #settingsMenu {
+  inset: auto auto calc(100% + 8px) 0;
+}
+#settingsMenu #sound small {
+  margin-left: auto;
+  color: #d4ad74;
+}
+#controls {
+  flex: 1;
+  min-width: 0;
+}
+#controls .belt {
+  position: static;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  width: 100%;
+}
+#controls .belt #pass,
+#controls .belt #historyBtn,
+#controls .belt .state {
+  position: static;
+  inset: auto;
+  transform: none;
+  height: clamp(36px, 5dvh, 48px);
+  width: clamp(75px, 15vw, 152px);
+  font-size: clamp(14px, 2.65vw, 18px);
+}
+#controls .belt .state {
+  width: auto;
+  flex: 1;
+  gap: 0.6em;
+  margin-right: clamp(34px, 5dvh, 45px);
+}
+#controls .belt #pass {
+  background: #241a10;
+}
+@media (max-width: 530px) {
+  #controls .belt .state {
+    flex-direction: column;
+    gap: 0;
+    line-height: 1.22;
+    margin: 0;
+    font-size: 13px;
+  }
+  #controls .belt .state svg {
+    display: none;
+  }
+  #controls .belt #historyBtn,
+  #controls .belt #pass {
+    width: clamp(58px, 18vw, 75px);
+    gap: 3px;
+    font-size: 13px;
+  }
+}
+@media (max-height: 569px) {
+  #matchDock {
+    grid-template-columns: 1fr 1fr;
+    gap: 5px;
+  }
+  #matchDock .station {
+    font-size: 11px;
+  }
+  #matchDock .station .leader {
+    width: 28px;
+  }
+  #matchDock #hand {
+    grid-column: 1/-1;
+    grid-row: 2;
+    height: 13dvh;
+  }
+}

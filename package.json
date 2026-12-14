@@ -11,8 +11,11 @@
     "playwright-core": "^1.66.0"
   },
   "scripts": {
-    "build": "node v2.cjs",
-    "test": "npm run build && node check.cjs"
+    "build": "node scripts/build.cjs",
+    "test:rules": "node --test tests/*.test.js",
+    "test:browser": "node tests/browser.cjs",
+    "test": "npm run test:rules && npm run build && npm run test:browser"
   },
-  "private": true
+  "private": true,
+  "type": "module"
 }

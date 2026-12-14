@@ -1,0 +1,13 @@
+/* Порядок импорта задаёт приоритет правил при одинаковой специфичности. */
+@import './style.css';
+@import './classic.css';
+@import './layout.css';
+@import './drag.css';
+@import './weather.css';
+@import './board.css';
+@import './type.css';
+@import './leaders.css';
+@import './field.css';
+@import './party.css';
+@import './viewer.css';
+@import './dock.css';
