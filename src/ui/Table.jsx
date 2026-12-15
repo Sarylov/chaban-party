@@ -189,15 +189,19 @@ function Team({ side, info, active, top, ...props }) {
 }
 export function Table({ match, selected, actions }) {
   const { scores, actor, local, turn, ended, cover, hands, cards, round } = match;
-  const botTurn = !local && turn === 1,
-    active = !ended && !botTurn && !cover;
-  const label = ended
-    ? 'Конец раунда'
-    : local
-      ? 'Ходит ' + playerName(match, turn).toLowerCase()
-      : botTurn
-        ? 'Ход трактирщика'
-        : 'Ваш ход';
+  const waiting = turn !== actor,
+    active = !ended && !waiting && !cover && !match.pending;
+  const label = match.pending
+    ? 'Отправляем ход…'
+    : ended
+      ? 'Конец раунда'
+      : local
+        ? 'Ходит ' + playerName(match, turn).toLowerCase()
+        : waiting
+          ? match.online
+            ? 'Ход соперника'
+            : 'Ход трактирщика'
+          : 'Ваш ход';
   return (
     <>
       <Team

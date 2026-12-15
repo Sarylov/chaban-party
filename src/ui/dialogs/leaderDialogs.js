@@ -40,7 +40,14 @@ export function commander(match, s, activate) {
   const { captains, actor, cover, ended, passed, turn, command, climate } = match;
   const c = captains[s],
     own = s === actor,
-    can = own && !cover && !ended && !passed[s] && turn === s && leaderAvailable(match, s);
+    can =
+      own &&
+      !match.pending &&
+      !cover &&
+      !ended &&
+      !passed[s] &&
+      turn === s &&
+      leaderAvailable(match, s);
   const state = c.passive
     ? 'Пассивное умение сработало при раздаче.'
     : command[s]

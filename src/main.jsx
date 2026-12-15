@@ -19,6 +19,9 @@ import { openViewer } from './ui/viewer/HandViewer.jsx';
 import { Settings } from './ui/Settings.jsx';
 import { Lobby } from './ui/Lobby.jsx';
 import { Table } from './ui/Table.jsx';
+import { setup } from './network/duel.js';
+import { startSession } from './network/session.js';
+import { showRoom, roomError, waitForFriend } from './ui/dialogs/Room.jsx';
 
 const lobby = createRoot($('#lobby'));
 const board = createRoot($('#board'));
@@ -27,6 +30,96 @@ let match = null,
   selected = null,
   botTimer;
 const rules = () => showRules(preferences.faction);
+let invitation = new URLSearchParams(location.hash.slice(1)).get('room');
+let session = null,
+  phase = null,
+  dealIndex = 0;
+
+function forgetInvite() {
+  if (invitation !== null) history.replaceState(null, '', location.pathname + location.search);
+  invitation = null;
+}
+
+function leaveNetwork() {
+  session?.close();
+  session = null;
+  phase = null;
+  dealIndex = 0;
+  $('#notice').hidden = true;
+}
+
+function openRoom() {
+  const code = invitation;
+  const own = setup({
+    cards: library.filter((card) => !card.reserve),
+    leader: preferences.leaderIndex,
+    faction: preferences.faction,
+  });
+  const status = showRoom({
+    host: code === null,
+    own,
+    join: connect,
+    begin: () => session?.begin(),
+    cancel() {
+      leaveNetwork();
+      closePopup();
+    },
+  });
+  function connect() {
+    if (session) return;
+    status('opening');
+    session = startSession({
+      code,
+      own,
+      status,
+      render: syncMatch,
+      delay(waiting) {
+        const notice = $('#notice');
+        notice.hidden = !waiting;
+        notice.textContent = 'Восстанавливаем связь с соперником…';
+      },
+      error(message) {
+        const canRetry = !match;
+        leaveNetwork();
+        roomError(message, canRetry ? openRoom : null, enterLobby);
+      },
+    });
+  }
+  if (code === null) connect();
+  else status('confirm');
+}
+
+function syncMatch({ game, phase: next, ready }) {
+  const previous = phase;
+  const old = match;
+  const side = game.actor;
+  const changedRound = old?.round !== game.round;
+  if (!old) {
+    forgetInvite();
+    showBoard();
+  }
+  phase = next;
+  if (next === 'deal') {
+    if (previous === 'deal' && old.swaps[side] === game.swaps[side] && old.waiting === ready[side])
+      return;
+    if (previous !== 'deal') {
+      closePopup();
+      dealIndex = 0;
+    } else if (old.swaps[side] !== game.swaps[side]) tone(540);
+    match = { ...game, turn: side, waiting: ready[side] };
+    selected = game.hands[side][dealIndex];
+    renderBoard(false);
+    if (ready[side]) waitForFriend(enterLobby);
+    else viewHand(selected, true);
+    return;
+  }
+  match = game;
+  if (next === 'round' && previous === 'round' && !changedRound) return;
+  if (next === 'round' || previous !== 'play' || $('#modal').classList.contains('viewer'))
+    closePopup();
+  if (old && game.log.length > old.log.length) tone(game.turn === side ? 330 : 440);
+  showTurn();
+}
 
 function renderLobby() {
   $('#lobby').dataset.f = preferences.faction;
@@ -36,6 +129,12 @@ function renderLobby() {
         items={library}
         boss={leaders[preferences.leaderIndex]}
         moveCard={moveCard}
+        invite={invitation !== null}
+        online={openRoom}
+        cancelInvite={() => {
+          forgetInvite();
+          renderLobby();
+        }}
         launch={launch}
         showRules={rules}
         chooseLeader={() =>
@@ -57,7 +156,9 @@ function moveCard(id) {
   renderLobby();
   arrangeDeck(positions, id);
 }
-function enterLobby() {
+function enterLobby(keepInvite = false) {
+  leaveNetwork();
+  if (keepInvite !== true) forgetInvite();
   clearTimeout(botTimer);
   match = null;
   selected = null;
@@ -69,9 +170,7 @@ function enterLobby() {
   $('#lobby').hidden = false;
   renderLobby();
 }
-function launch() {
-  const cards = library.filter((card) => !card.reserve);
-  if (cards.length < 12) return;
+function showBoard() {
   document.body.classList.remove('preparing');
   $('#lobby').hidden = true;
   flushSync(() => lobby.render(null));
@@ -80,6 +179,11 @@ function launch() {
     '--cloth',
     ['#234d91', '#633d85', '#892031'][preferences.faction],
   );
+}
+function launch() {
+  const cards = library.filter((card) => !card.reserve);
+  if (cards.length < 12) return;
+  showBoard();
   match = createMatch({
     cards,
     captains: [leaders[preferences.leaderIndex], leaders[botLeader]],
@@ -104,7 +208,7 @@ function viewHand(id, change = false) {
   const list = hands[actor],
     start = list.indexOf(id);
   if (start < 0) return;
-  const canPlay = !change && turn === actor && !cover && !ended && !passed[actor];
+  const canPlay = !change && !match.pending && turn === actor && !cover && !ended && !passed[actor];
   openViewer({
     cards,
     list,
@@ -112,6 +216,11 @@ function viewHand(id, change = false) {
     change,
     remaining: remainingSwaps(match),
     leave(index) {
+      if (change && session) {
+        dealIndex = index;
+        session.act({ type: 'done' });
+        return;
+      }
       closePopup();
       selectCard(list[index]);
     },
@@ -122,6 +231,11 @@ function viewHand(id, change = false) {
         }
       : null,
     replace(index) {
+      if (change && session) {
+        dealIndex = index;
+        session.act({ type: 'swap', id: list[index] });
+        return;
+      }
       const next = reduceMatch(match, { type: 'swap', side: actor, id: list[index] });
       if (match === next) return;
       match = next;
@@ -135,6 +249,15 @@ function viewHand(id, change = false) {
 }
 function dispatch(action) {
   if (!match) return;
+  if (match.online) {
+    if (match.pending) return;
+    const guest = match.actor === 1;
+    if (session?.act(action) && guest && phase === 'play') {
+      match = { ...match, pending: true };
+      renderBoard(false);
+    }
+    return;
+  }
   const next = reduceMatch(match, action);
   if (match === next) return;
   match = next;
@@ -144,7 +267,7 @@ function dispatch(action) {
   showTurn();
 }
 function runBot() {
-  if (!match || match.ended || match.local || match.turn !== 1) return;
+  if (!match || match.online || match.ended || match.local || match.turn !== 1) return;
   if ($('#modal').open) {
     botTimer = setTimeout(runBot, 500);
     return;
@@ -157,11 +280,11 @@ function showTurn() {
   renderBoard();
   if (match.ended) {
     showResults(match, enterLobby, () =>
-      matchOver(match) ? launch() : dispatch({ type: 'next' }),
+      !match.online && matchOver(match) ? launch() : dispatch({ type: 'next' }),
     );
   } else if (match.cover) {
     showCover(match, () => dispatch({ type: 'reveal', side: match.actor }));
-  } else if (!match.local && match.turn === 1) botTimer = setTimeout(runBot, 920);
+  } else if (!match.online && !match.local && match.turn === 1) botTimer = setTimeout(runBot, 920);
 }
 const actions = {
   selectCard,
@@ -185,4 +308,7 @@ enableKeyboard({
   showHint,
 });
 flushSync(() => settings.render(<Settings enterLobby={enterLobby} showRules={rules} />));
-enterLobby();
+enterLobby(true);
+window.addEventListener('pagehide', () => {
+  if (session) enterLobby();
+});

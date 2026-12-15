@@ -17,19 +17,32 @@ export function remainingSwaps(state) {
     return 0;
   return Math.min(2, state.drawPiles[s].length) - state.swaps[s];
 }
-export const playerName = ({ local }, s) => (local ? 'Игрок ' + (s + 1) : s ? 'Трактирщик' : 'Вы');
+export function playerName({ local, online, actor }, side) {
+  if (online) return side === actor ? 'Вы' : 'Соперник';
+  return local ? 'Игрок ' + (side + 1) : side ? 'Трактирщик' : 'Вы';
+}
 
-function shuffledIds(cards, random) {
-  return Array.from(cards.keys(), (id) => [id, random()])
+function shuffledIds(cards, random, offset = 0) {
+  return Array.from(cards.keys(), (id) => [offset + id, random()])
     .sort((a, b) => a[1] - b[1])
     .map(([id]) => id);
 }
-export function createMatch({ cards, captains, faction = 0, local = false }, random = Math.random) {
-  if (cards.length < 12) throw Error('Для партии нужно не меньше 12 карт');
-  const drawPiles = [shuffledIds(cards, random), shuffledIds(cards, random)];
+export function createMatch(
+  { cards, decks, captains, faction = 0, local = false },
+  random = Math.random,
+) {
+  const [first, second] = decks ?? [cards, cards];
+  if (Math.min(first.length, second.length) < 12) throw Error('Для партии нужно не меньше 12 карт');
+  // В сетевой игре у каждой колоды свой диапазон идентификаторов, даже при совпадении имён.
+  const drawPiles = [
+    shuffledIds(first, random),
+    shuffledIds(second, random, decks ? first.length : 0),
+  ];
   const hands = drawPiles.map((pile, s) => pile.splice(0, captains[s].passive ? 11 : 10));
   const game = {
-    cards,
+    cards: decks ? first.concat(second) : cards,
+    deckSizes: [first.length, second.length],
+    online: !!decks,
     captains,
     drawPiles,
     hands,

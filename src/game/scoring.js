@@ -37,7 +37,7 @@ export function evaluate(state, field = state.field, weather = state.climate) {
   const bySide = field.map((ids) => rows.map((_, row) => ids.filter((id) => cards[id].r === row)));
   return bySide.map((groups, side) => {
     const occupied = groups.filter((row) => row.length > 0).length;
-    const bonus = factionBonus(groups, faction);
+    const bonus = factionBonus(groups, Array.isArray(faction) ? faction[side] : faction);
     const values = {};
     const totals = groups.map((ids, row) => {
       const enemy = bySide[1 - side][row];

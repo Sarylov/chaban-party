@@ -13,6 +13,7 @@ export function enableDrag({ getMatch, moveCard, act, hideHint }) {
     return (
       m &&
       !m.ended &&
+      !m.pending &&
       !m.cover &&
       m.turn === m.actor &&
       !m.passed[m.turn] &&

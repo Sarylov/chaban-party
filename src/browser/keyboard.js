@@ -11,6 +11,7 @@ export function enableKeyboard({ getMatch, getSelection, selectCard, zoom, play,
       $('#modal').open ||
       cover ||
       ended ||
+      match.pending ||
       e.altKey ||
       e.ctrlKey ||
       e.metaKey ||

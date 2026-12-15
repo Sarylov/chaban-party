@@ -98,7 +98,7 @@ export function editor(id) {
  <div class="tools">
    <button class="gold" id="save">Сохранить</button>
    <button type="button" class="outline" id="back">Назад</button>${!fresh && library.length > 12 ? '<button type="button" class="outline" id="remove">Удалить</button>' : ''}</div>
- <small>Фото и текст остаются в вашем браузере. Для переноса на другое устройство выберите «Вся коллекция» и скачайте карты.</small></form></div>`,
+ <small>Коллекция хранится в браузере. В сетевой игре друг получает выбранные карты с фото и цитатами. Для переноса на другое устройство выберите «Вся коллекция» и скачайте карты.</small></form></div>`,
     false,
     true,
   );

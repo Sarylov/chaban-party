@@ -62,8 +62,20 @@ const read = (f) => fs.readFileSync(f, 'utf8'),
       define: { 'process.env.NODE_ENV': '"production"' },
     })
     .outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
-  for (const pkg of ['react', 'react-dom', 'scheduler'])
-    licenses += '\n' + pkg + '\n' + read('node_modules/' + pkg + '/LICENSE');
+  for (const file of [
+    'react/LICENSE',
+    'react-dom/LICENSE',
+    'scheduler/LICENSE',
+    'peerjs/LICENSE',
+    'eventemitter3/LICENSE',
+    'peerjs-js-binarypack/LICENSE',
+    'webrtc-adapter/LICENSE.md',
+    'sdp/LICENSE',
+    '@msgpack/msgpack/LICENSE',
+    'paho-mqtt/edl-v10',
+    'paho-mqtt/epl-v10',
+  ])
+    licenses += '\n' + file + '\n' + read('node_modules/' + file);
   const css = require('esbuild').buildSync({
     entryPoints: ['src/styles/index.css'],
     bundle: true,

@@ -10,7 +10,7 @@ export function inspectDeck(match, s) {
     '<p>В колоде осталось карт — ' +
     drawPiles[s].length +
     ' из ' +
-    cards.length +
+    match.deckSizes[s] +
     '.</p><h3>Отбой · ' +
     pile.length +
     '</h3>';
@@ -86,14 +86,18 @@ export function showResults(match, enterLobby, proceed) {
   }
 
   const over = matchOver(match),
-    win = over ? Math.sign(wins[0] - wins[1]) : Math.sign(x - y);
+    win =
+      (over ? Math.sign(wins[0] - wins[1]) : Math.sign(x - y)) *
+      (match.online && match.actor === 1 ? -1 : 1);
   const result = !win
     ? 'Ничья'
     : local
       ? name(win > 0 ? 0 : 1) + ' побеждает'
       : win > 0
         ? 'Вы победили'
-        : 'Победил трактирщик';
+        : match.online
+          ? 'Победил соперник'
+          : 'Победил трактирщик';
   const title = over ? 'Итог партии' : 'Раунд ' + round + ' завершён';
   popup(
     title,
@@ -113,7 +117,11 @@ export function showResults(match, enterLobby, proceed) {
   $('#backDeck').onclick = enterLobby;
 
   $('#next').onclick = () => {
-    closePopup();
+    if (!match.online) closePopup();
+    else {
+      $('#next').disabled = true;
+      $('#next').textContent = 'Ждём соперника…';
+    }
     proceed();
   };
 }

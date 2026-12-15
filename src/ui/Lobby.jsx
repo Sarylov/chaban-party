@@ -48,7 +48,17 @@ function CardPool({ reserve, items, moveCard }) {
     </div>
   );
 }
-export function Lobby({ items, boss, moveCard, launch, chooseLeader, showRules }) {
+export function Lobby({
+  items,
+  boss,
+  moveCard,
+  launch,
+  chooseLeader,
+  showRules,
+  invite,
+  online,
+  cancelInvite,
+}) {
   const deck = items.filter((c) => !c.reserve),
     count = deck.length;
   const stats = [
@@ -64,6 +74,9 @@ export function Lobby({ items, boss, moveCard, launch, chooseLeader, showRules }
           <Icon id="cards" />
           Чабан Пати
         </h1>
+        {invite && (
+          <p className="inviteHint">Вас пригласили в игру. Выберите свою колоду и лидера.</p>
+        )}
       </div>
       <CardPool reserve items={items} moveCard={moveCard} />
       <div className="focuscol">
@@ -92,9 +105,20 @@ export function Lobby({ items, boss, moveCard, launch, chooseLeader, showRules }
             </div>
           ))}
         </div>
-        <button id="go" disabled={count < 12} onClick={launch}>
-          {count < 12 ? 'Нужно ещё ' + (12 - count) : 'Начать игру'}
-        </button>
+        <div className="gameModes">
+          <button id="go" disabled={count < 12} onClick={invite ? online : launch}>
+            {count < 12 ? 'Нужно ещё ' + (12 - count) : invite ? 'Войти в игру' : 'С ботом'}
+          </button>
+          {invite ? (
+            <button id="cancelInvite" onClick={cancelInvite}>
+              Отказаться
+            </button>
+          ) : (
+            <button id="online" disabled={count < 12} onClick={online}>
+              <Icon id="friends" />С другом
+            </button>
+          )}
+        </div>
       </div>
       <CardPool reserve={false} items={items} moveCard={moveCard} />
       <div className="hint">
