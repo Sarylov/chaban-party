@@ -1,6 +1,5 @@
 import { $, $$ } from './dom.js';
 import { returnCard, setDropStart } from './motion.js';
-import { library } from './storage.js';
 import { acceptsCard } from '../game/match.js';
 
 // Pointer capture keeps a drag active when the cursor leaves the card.
@@ -31,7 +30,7 @@ export function enableDrag({ getMatch, moveCard, act, hideHint }) {
     const match = getMatch();
     if (deck ? match : !playable(id)) return;
     const targets = deck
-      ? $$(library[id].reserve ? '#activeDeck' : '#bank')
+      ? $$(source.closest('#bank') ? '#activeDeck' : '#bank')
       : $$('#board .lane').filter((el) =>
           acceptsCard(match.cards[id], +el.dataset.side, +el.dataset.row, match.actor),
         );

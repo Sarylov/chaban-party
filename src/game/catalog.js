@@ -1,3 +1,5 @@
+import { factionLeaders } from './factions.js';
+
 const rows = ['Ближний бой', 'Стрелки', 'Осада'];
 const powers = [
   ['Душа компании', 'Даёт +2 каждому другому другу в своём ряду.'],
@@ -86,7 +88,7 @@ const forecasts = [
   reserve: false,
 }));
 const isWeather = (c) => Number.isInteger(c?.weather);
-const describe = (c) => (isWeather(c) ? c.description : powers[c.a][1]);
+const describe = (c) => c.description ?? powers[c.a][1];
 
 // Порядок первых трёх лидеров сохранён для ранее выбранных портретов.
 const leaders = [
@@ -123,15 +125,18 @@ const leaders = [
     name: 'Сказитель',
     skill: 'Ещё один гость',
     passive: true,
+    extraCard: true,
     description: 'В начале партии вы получаете 11 карт вместо 10.',
   },
-];
-const botLeader = 3;
-
-const clans = [
-  ['Свой круг', 'У костра', 'Соберите друзей во всех трёх рядах и получите 4 очка.'],
-  ['Ночной дозор', 'Сова', 'Получите 3 очка, если в ряду стрелков есть хотя бы двое друзей.'],
-  ['Гости таверны', 'Хозяин', 'Получите 2 очка за каждый ряд с двумя или более друзьями.'],
+  ...factionLeaders,
 ];
 
-export { rows, powers, originals, forecasts, isWeather, describe, leaders, botLeader, clans };
+export function allowedLeader(index, faction) {
+  const leader = leaders[index];
+  return (
+    Number.isInteger(index) &&
+    !!leader &&
+    (leader.faction === undefined || leader.faction === faction)
+  );
+}
+export { rows, powers, originals, forecasts, isWeather, describe, leaders };

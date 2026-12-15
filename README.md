@@ -19,6 +19,8 @@
 | Задача | Файлы |
 | --- | --- |
 | Изменить друзей, лидеров, погоду и тексты способностей | [game/catalog.js](src/game/catalog.js) |
+| Изменить фракции, их особые карты и бонусы лидеров | [game/factions.js](src/game/factions.js) |
+| Изменить окно выбора фракции | [ui/dialogs/Factions.jsx](src/ui/dialogs/Factions.jsx) |
 | Изменить раздачу, ходы и смену раундов | [game/match.js](src/game/match.js) |
 | Настроить эффекты и подсчёт очков | [game/scoring.js](src/game/scoring.js) |
 | Изменить решения соперника | [game/bot.js](src/game/bot.js) |

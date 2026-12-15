@@ -27,6 +27,40 @@ async function lobbyLayout(p) {
   }
   console.log('lobby buttons OK');
 }
+async function factions(p) {
+  const assert = require('node:assert/strict');
+  const choose = async (id) => {
+    await p.click('#clan');
+    await p.waitForSelector('#factions button');
+    const art = await p.locator('.clanPortrait').first().boundingBox();
+    assert.ok(art.height >= 100);
+    await p.click('[data-faction="' + id + '"]');
+    await p.waitForSelector('#lobby[data-f="' + id + '"]');
+  };
+  await p.setViewportSize({ width: 390, height: 844 });
+  await p.click('#bank .exclusive');
+  await p.waitForSelector('.single .portrait');
+  await p.click('#close');
+  await p.click('#activeDeck [data-weather="0"]');
+  await choose(1);
+  assert.equal(await p.locator('#activeDeck .exclusive').count(), 3);
+  assert.match(await p.innerText('#boss'), /Звездочёт/);
+  await p.click('#activeDeck .tile [data-toggle]');
+  await p.click('#boss');
+  assert.equal(await p.locator('[data-captain]').count(), 6);
+  await p.click('[data-captain="4"]');
+  await choose(2);
+  assert.match(await p.innerText('#boss'), /Хозяйка/);
+  await p.reload();
+  assert.equal(await p.locator('#activeDeck .exclusive').count(), 3);
+  await choose(1);
+  assert.match(await p.innerText('#boss'), /Сказитель/);
+  assert.equal(await p.locator('#activeDeck .exclusive').count(), 2);
+  assert.equal(await p.locator('#activeDeck [data-weather="0"]').count(), 1);
+  await choose(0);
+  assert.equal(await p.locator('#activeDeck [data-weather="0"]').count(), 0);
+  console.log('independent decks and leaders OK');
+}
 async function gestures(p) {
   const assert = (ok, t) => {
     if (!ok) throw Error(t);
@@ -230,7 +264,7 @@ async function game(p) {
 (async () => {
   const browser = await chromium.launch({ channel: 'chrome', headless: true });
   try {
-    for (const scenario of [lobbyLayout, gestures, game]) {
+    for (const scenario of [lobbyLayout, factions, gestures, game]) {
       const p = await browser.newPage({ viewport: { width: 615, height: 1261 } });
       p.setDefaultTimeout(5000);
       const errors = [];

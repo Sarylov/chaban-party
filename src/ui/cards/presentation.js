@@ -11,6 +11,9 @@ export const skillIcons = [
   'change',
   'guard',
   'night',
+  'fox',
+  'owl',
+  'cup',
 ];
 export const icon = (id) => `<svg aria-hidden="true"><use href="#${id}"/></svg>`;
 export const skillIcon = (card) => icon(isWeather(card) ? card.symbol : skillIcons[card.a]);

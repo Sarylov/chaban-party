@@ -4,6 +4,7 @@ import { memo } from 'react';
 import { $ } from '../browser/dom.js';
 import { popup } from './dialogs/modal.js';
 import { Icon } from './cards/Card.jsx';
+import { factions, sideFaction } from '../game/factions.js';
 import { rows, isWeather, forecasts } from '../game/catalog.js';
 import { icons, skillIcons, pic, portrait } from './cards/presentation.js';
 import { hideHint, showHint } from './cards/hints.js';
@@ -13,6 +14,7 @@ import { acceptsCard, playerName } from '../game/match.js';
 function Station({ side: s, info, match, actions }) {
   const { actor, captains, wins, hands, passed, command } = match;
   const { commander, inspectDeck } = actions;
+  const faction = sideFaction(match, s);
   const position = s === actor ? 'bottom' : 'topside',
     c = captains[s],
     remaining = 2 - wins[1 - s],
@@ -23,21 +25,23 @@ function Station({ side: s, info, match, actions }) {
   return (
     <div className={'station ' + position} role="group" aria-label={playerName(match, s)}>
       <button
-        className={'leader ' + position + (command[s] ? ' spent' : '')}
+        className={'leader ' + position + (command[s] && !c.passive ? ' spent' : '')}
         data-leader={s}
         onClick={() => commander(s)}
         title={
           playerName(match, s) +
           ' · ' +
+          factions[faction].name +
+          ' · ' +
           c.name +
           ' · ' +
           c.description +
-          (command[s] ? ' Уже применено.' : '')
+          (command[s] && !c.passive ? ' Уже применено.' : '')
         }
         aria-label={'Лидер · ' + playerName(match, s)}
       >
         <span style={{ backgroundImage: 'var(--p' + c.portrait + ')' }} />
-        <b>{command[s] ? '✓' : '♛'}</b>
+        <b>{c.passive ? <Icon id={factions[faction].icon} /> : command[s] ? '✓' : '♛'}</b>
       </button>
       <span className="playerName">{playerName(match, s)}</span>
       <strong

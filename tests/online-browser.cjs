@@ -25,6 +25,9 @@ async function run(browser, url) {
   const link = await host.inputValue('#roomLink');
   assert.match(new URL(link).hash, /^#room=[A-Za-z0-9_-]{87}$/);
   await guest.goto(link);
+  await guest.click('#clan');
+  await guest.click('[data-faction="1"]');
+  await guest.waitForSelector('#activeDeck .exclusive');
   await guest.click('#bank [data-toggle]');
   await guest.click('#activeDeck [data-edit]');
   await guest.fill('#nickname', 'Гость турнира');
@@ -34,7 +37,7 @@ async function run(browser, url) {
   await guest.click('#go');
   await guest.click('#joinRoom');
   await host.waitForSelector('#startRoom');
-  assert.match(await host.innerText('.roomSeats'), /Сказитель.*17/);
+  assert.match(await host.innerText('.roomSeats'), /Ночной дозор.*Сказитель.*17/);
   await host.click('#startRoom');
   for (const page of [host, guest]) await page.waitForSelector('.carrow.ready');
   assert.equal(await host.locator('.handcard').count(), 10);

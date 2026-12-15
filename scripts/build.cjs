@@ -21,8 +21,9 @@ const read = (f) => fs.readFileSync(f, 'utf8'),
   }
   vars += '--wood:' + uri(fs.readFileSync('assets/wood.webp')) + ';';
 
-  for (let i = 0; i < 24; i++) {
-    let pic = await sharp(i < 12 ? 'assets/friends.png' : 'assets/collection.png')
+  const sheets = ['friends', 'collection', 'factions'];
+  for (let i = 0; i < 12 * sheets.length; i++) {
+    let pic = await sharp('assets/' + sheets[Math.floor(i / 12)] + '.png')
       .extract({
         left: Math.round((i % 4) * 313.5) + 3,
         top: Math.floor((i % 12) / 4) * 418 + 3,

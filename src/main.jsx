@@ -3,9 +3,16 @@ import { flushSync } from 'react-dom';
 
 import { createMatch, reduceMatch, remainingSwaps, matchOver } from './game/match.js';
 import { chooseMove } from './game/bot.js';
-import { botLeader, leaders } from './game/catalog.js';
+import { forecasts, originals, leaders } from './game/catalog.js';
+import { factions, specials } from './game/factions.js';
 import { $ } from './browser/dom.js';
-import { library, persistList, preferences, savePreferences } from './browser/storage.js';
+import {
+  roster,
+  toggleCard,
+  changeFaction,
+  preferences,
+  savePreferences,
+} from './browser/storage.js';
 import { tone } from './browser/sound.js';
 import { enableDrag } from './browser/drag.js';
 import { enableKeyboard } from './browser/keyboard.js';
@@ -51,7 +58,7 @@ function leaveNetwork() {
 function openRoom() {
   const code = invitation;
   const own = setup({
-    cards: library.filter((card) => !card.reserve),
+    cards: roster().filter((card) => !card.reserve),
     leader: preferences.leaderIndex,
     faction: preferences.faction,
   });
@@ -126,7 +133,9 @@ function renderLobby() {
   flushSync(() =>
     lobby.render(
       <Lobby
-        items={library}
+        items={roster()}
+        faction={preferences.faction}
+        changeFaction={changeFaction}
         boss={leaders[preferences.leaderIndex]}
         moveCard={moveCard}
         invite={invitation !== null}
@@ -138,7 +147,7 @@ function renderLobby() {
         launch={launch}
         showRules={rules}
         chooseLeader={() =>
-          chooseLeader(preferences.leaderIndex, (id) => {
+          chooseLeader(preferences.faction, preferences.leaderIndex, (id) => {
             preferences.leaderIndex = id;
             savePreferences();
           })
@@ -149,9 +158,7 @@ function renderLobby() {
 }
 function moveCard(id) {
   const positions = deckRects();
-  const items = library.slice();
-  items[id] = { ...items[id], reserve: !items[id].reserve };
-  persistList(items);
+  toggleCard(id);
   tone(352);
   renderLobby();
   arrangeDeck(positions, id);
@@ -175,19 +182,20 @@ function showBoard() {
   $('#lobby').hidden = true;
   flushSync(() => lobby.render(null));
   $('main').inert = false;
-  document.documentElement.style.setProperty(
-    '--cloth',
-    ['#234d91', '#633d85', '#892031'][preferences.faction],
-  );
+  document.documentElement.style.setProperty('--cloth', factions[preferences.faction].color);
 }
 function launch() {
-  const cards = library.filter((card) => !card.reserve);
+  const cards = roster().filter((card) => !card.reserve);
   if (cards.length < 12) return;
   showBoard();
+  const opponent =
+    (preferences.faction + 1 + Math.floor(Math.random() * (factions.length - 1))) % factions.length;
+  const botDeck = [...forecasts, ...specials[opponent], ...originals.slice(0, 9)];
   match = createMatch({
-    cards,
-    captains: [leaders[preferences.leaderIndex], leaders[botLeader]],
-    faction: preferences.faction,
+    decks: [cards, botDeck],
+    online: false,
+    captains: [leaders[preferences.leaderIndex], leaders.find((c) => c.faction === opponent)],
+    faction: [preferences.faction, opponent],
   });
   showTurn();
   viewHand(selected, true);

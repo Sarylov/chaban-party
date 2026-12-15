@@ -28,7 +28,7 @@ function shuffledIds(cards, random, offset = 0) {
     .map(([id]) => id);
 }
 export function createMatch(
-  { cards, decks, captains, faction = 0, local = false },
+  { cards, decks, captains, faction = 0, local = false, online = !!decks },
   random = Math.random,
 ) {
   const [first, second] = decks ?? [cards, cards];
@@ -38,11 +38,11 @@ export function createMatch(
     shuffledIds(first, random),
     shuffledIds(second, random, decks ? first.length : 0),
   ];
-  const hands = drawPiles.map((pile, s) => pile.splice(0, captains[s].passive ? 11 : 10));
+  const hands = drawPiles.map((pile, s) => pile.splice(0, captains[s].extraCard ? 11 : 10));
   const game = {
     cards: decks ? first.concat(second) : cards,
     deckSizes: [first.length, second.length],
-    online: !!decks,
+    online,
     captains,
     drawPiles,
     hands,

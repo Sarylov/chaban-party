@@ -1,10 +1,25 @@
 import { isWeather, forecasts, rows, powers, originals } from './catalog.js';
+import { specials } from './factions.js';
 
-function validate(list) {
-  if (!Array.isArray(list) || list.length < 12 || list.length > 64)
+function validate(list, faction) {
+  const roster = specials[faction];
+  if (!Array.isArray(list) || list.length < 12 || list.length > 64 + (roster?.length ?? 0))
     throw Error('Нужно не менее 12 карт.');
   const seen = new Set();
   const checked = list.map((item) => {
+    if (item.slot !== undefined) {
+      const { slot } = item;
+      if (
+        !Number.isInteger(slot) ||
+        !roster?.[slot] ||
+        item.faction !== faction ||
+        item.reserve ||
+        seen.has('slot' + slot)
+      )
+        throw Error('Проверьте карты фракции.');
+      seen.add('slot' + slot);
+      return { ...roster[slot] };
+    }
     if (isWeather(item)) {
       if (!forecasts[item.weather] || seen.has(item.weather))
         throw Error('Проверьте карты погоды.');

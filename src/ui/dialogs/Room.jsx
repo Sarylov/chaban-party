@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { $ } from '../../browser/dom.js';
 import { leaders } from '../../game/catalog.js';
+import { factions } from '../../game/factions.js';
 import { popup, mountDialog } from './modal.js';
 import { Icon } from '../cards/Card.jsx';
 
@@ -16,7 +17,15 @@ function Seat({ title, deck, hint }) {
       )}
       <div>
         <b>{title}</b>
-        <small>{boss ? boss.name + ' · карт в колоде — ' + deck.cards.length : hint}</small>
+        <small>
+          {boss
+            ? factions[deck.faction].name +
+              ' · ' +
+              boss.name +
+              ' · карт в колоде — ' +
+              deck.cards.length
+            : hint}
+        </small>
       </div>
     </div>
   );

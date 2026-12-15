@@ -1,17 +1,6 @@
 import { rows } from './catalog.js';
 
-function factionBonus(groups, faction) {
-  switch (faction) {
-    case 0:
-      return groups.every((row) => row.length) ? 4 : 0;
-    case 1:
-      return groups[1].length >= 2 ? 3 : 0;
-    case 2:
-      return 2 * groups.filter((row) => row.length >= 2).length;
-    default:
-      return 0;
-  }
-}
+import { factions, sideFaction } from './factions.js';
 
 // Индексы эффектов совпадают с powers в каталоге и со старыми колодами.
 function personalBonus(ability, position, row, enemy, occupied, round) {
@@ -26,6 +15,12 @@ function personalBonus(ability, position, row, enemy, occupied, round) {
       return enemy.length * 2;
     case 7:
       return round > 1 ? 4 : 0;
+    case 8:
+      return occupied === 3 ? 5 : 0;
+    case 9:
+      return 2 * Math.min(row.length - 1, 3);
+    case 10:
+      return row.length === 2 ? 5 : 0;
     default:
       return 0;
   }
@@ -33,11 +28,12 @@ function personalBonus(ability, position, row, enemy, occupied, round) {
 
 // Бот может оценить предполагаемое поле, не меняя состояние партии.
 export function evaluate(state, field = state.field, weather = state.climate) {
-  const { cards, boost, round, faction } = state;
+  const { cards, boost, round } = state;
   const bySide = field.map((ids) => rows.map((_, row) => ids.filter((id) => cards[id].r === row)));
   return bySide.map((groups, side) => {
     const occupied = groups.filter((row) => row.length > 0).length;
-    const bonus = factionBonus(groups, Array.isArray(faction) ? faction[side] : faction);
+    const leaderBonus = factions[state.captains[side].faction]?.leader.points(groups) ?? 0;
+    const bonus = factions[sideFaction(state, side)].bonus(groups) + leaderBonus;
     const values = {};
     const totals = groups.map((ids, row) => {
       const enemy = bySide[1 - side][row];
@@ -55,6 +51,6 @@ export function evaluate(state, field = state.field, weather = state.climate) {
       }, 0);
     });
     const sum = totals.reduce((total, points) => total + points, bonus);
-    return { groups, values, totals, bonus, sum };
+    return { groups, values, totals, bonus, leaderBonus, sum };
   });
 }

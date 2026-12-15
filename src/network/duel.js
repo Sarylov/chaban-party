@@ -1,5 +1,6 @@
 import { createMatch, reduceMatch, matchOver, remainingSwaps } from '../game/match.js';
-import { leaders, clans, isWeather } from '../game/catalog.js';
+import { leaders, allowedLeader, isWeather } from '../game/catalog.js';
+import { factions } from '../game/factions.js';
 import { validate } from '../game/collection.js';
 import { evaluate } from '../game/scoring.js';
 
@@ -11,8 +12,8 @@ function check(ok) {
 
 // По сети передаём только активные карты. Не записываем их в коллекцию другого игрока.
 export function setup({ cards, leader, faction }) {
-  check(integer(leader, leaders.length - 1) && integer(faction, clans.length - 1));
-  const deck = validate(cards);
+  check(integer(faction, factions.length - 1) && allowedLeader(leader, faction));
+  const deck = validate(cards, faction);
   check(deck.every((c) => !c.reserve));
   return { cards: deck, leader, faction };
 }

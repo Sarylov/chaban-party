@@ -1,11 +1,15 @@
 import { Face, Icon } from './cards/Card.jsx';
+import { factions } from '../game/factions.js';
+import { chooseFaction, Crest } from './dialogs/Factions.jsx';
 import { isWeather, rows, describe } from '../game/catalog.js';
-import { icons } from './cards/presentation.js';
+import { icons, portrait } from './cards/presentation.js';
+import { popup } from './dialogs/modal.js';
 import { editor } from './dialogs/editor.js';
 import { showDeckGuide } from './dialogs/help.js';
 
 function CardPool({ reserve, items, moveCard }) {
   const ids = items.map((_, i) => i).filter((i) => !!items[i].reserve === reserve);
+  ids.sort((a, b) => Number(items[b].slot !== undefined) - Number(items[a].slot !== undefined));
   return (
     <div className={'pool ' + (reserve ? 'reserve' : 'picked')}>
       <h2>{reserve ? 'Коллекция карт' : 'Карты в колоде'}</h2>
@@ -31,15 +35,28 @@ function CardPool({ reserve, items, moveCard }) {
               >
                 <Face card={c} />
               </button>
-              {!weather && (
+              {c.slot !== undefined ? (
                 <button
-                  data-edit={i}
-                  title="Изменить карту"
-                  aria-label={'Изменить карту ' + c.name}
-                  onClick={() => editor(i)}
+                  className="exclusive"
+                  aria-label={'Способность · ' + c.name}
+                  title={c.title + ' · ' + c.description}
+                  onClick={() =>
+                    popup(factions[c.faction].name, '<div class="single">' + portrait(c) + '</div>')
+                  }
                 >
-                  <Icon id="quill" />
+                  <Crest faction={c.faction} />
                 </button>
+              ) : (
+                !weather && (
+                  <button
+                    data-edit={i}
+                    title="Изменить карту"
+                    aria-label={'Изменить карту ' + c.name}
+                    onClick={() => editor(i)}
+                  >
+                    <Icon id="quill" />
+                  </button>
+                )
               )}
             </div>
           );
@@ -50,6 +67,8 @@ function CardPool({ reserve, items, moveCard }) {
 }
 export function Lobby({
   items,
+  faction,
+  changeFaction,
   boss,
   moveCard,
   launch,
@@ -78,8 +97,17 @@ export function Lobby({
           <p className="inviteHint">Вас пригласили в игру. Выберите свою колоду и лидера.</p>
         )}
       </div>
-      <CardPool reserve items={items} moveCard={moveCard} />
+      <CardPool key={'bank' + faction} reserve items={items} moveCard={moveCard} />
       <div className="focuscol">
+        <button
+          id="clan"
+          title={factions[faction].rule}
+          aria-label={'Сменить фракцию · ' + factions[faction].name}
+          onClick={() => chooseFaction(faction, changeFaction)}
+        >
+          <Crest faction={faction} />
+          {factions[faction].name} <span>▾</span>
+        </button>
         <button
           id="boss"
           onClick={() => chooseLeader()}
@@ -120,7 +148,7 @@ export function Lobby({
           )}
         </div>
       </div>
-      <CardPool reserve={false} items={items} moveCard={moveCard} />
+      <CardPool key={'deck' + faction} reserve={false} items={items} moveCard={moveCard} />
       <div className="hint">
         <button id="about" onClick={showRules}>
           Правила
