@@ -109,10 +109,6 @@ dialog p {
     font-size: 1.1em;
     font-weight: 600;
   }
-  #lobby #go {
-    font-size: var(--body-size);
-    padding: 0.55em 0.75em;
-  }
   #lobby .pool {
     width: min(38vw, 63vh);
     right: 59.5%;

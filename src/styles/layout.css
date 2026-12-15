@@ -310,12 +310,9 @@
   width: 1em;
 }
 #lobby #go {
-  font-weight: bold;
-  font-size: 1.1em;
   background: linear-gradient(#3d2816, #201409);
   color: #ffe3a2;
   border: 1px solid #c49445;
-  padding: 0.55em 1em;
   box-shadow: 0 0 15px #e894242b;
   border-radius: 2px;
 }

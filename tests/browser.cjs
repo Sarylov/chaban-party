@@ -1,6 +1,32 @@
 const { chromium } = require('playwright-core');
 const { pathToFileURL } = require('node:url');
 const { resolve } = require('node:path');
+async function lobbyLayout(p) {
+  for (const [width, height] of [
+    [1399, 901],
+    [901, 690],
+    [390, 844],
+  ]) {
+    await p.setViewportSize({ width, height });
+    await p.evaluate(() => document.fonts.ready);
+    await p.hover('#go');
+    const [bot, friend, stats] = await p.evaluate(() =>
+      ['#go', '#online', '.statbox'].map((selector) =>
+        document.querySelector(selector).getBoundingClientRect().toJSON(),
+      ),
+    );
+    if (Math.abs(bot.width - friend.width) > 0.5 || Math.abs(bot.height - friend.height) > 0.5)
+      throw Error(`Game mode buttons differ in size at ${width}px`);
+    if (
+      width > 900 &&
+      [bot, friend].some(
+        (el) => Math.abs(el.x - stats.x) > 0.5 || Math.abs(el.right - stats.right) > 0.5,
+      )
+    )
+      throw Error(`Game mode buttons misaligned at ${width}px`);
+  }
+  console.log('lobby buttons OK');
+}
 async function gestures(p) {
   const assert = (ok, t) => {
     if (!ok) throw Error(t);
@@ -204,7 +230,7 @@ async function game(p) {
 (async () => {
   const browser = await chromium.launch({ channel: 'chrome', headless: true });
   try {
-    for (const scenario of [gestures, game]) {
+    for (const scenario of [lobbyLayout, gestures, game]) {
       const p = await browser.newPage({ viewport: { width: 615, height: 1261 } });
       p.setDefaultTimeout(5000);
       const errors = [];
