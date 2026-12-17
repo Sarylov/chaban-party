@@ -6,7 +6,8 @@ export { leaders };
 export const rows = ['Ближний бой', 'Стрелки', 'Осада'];
 export const isHero = (card) => !!card.hero;
 export const isWeather = (card) => Number.isInteger(card?.weather);
-export const isSpecial = (card) => card.r === undefined;
+// На столе у чучела появляется ряд, но оно остаётся особой картой.
+export const isSpecial = (card) => card.r === undefined || card.effect === 'UNSUMMON';
 export const describe = (card) => card.description;
 export const allowedLeader = (i, f) =>
   Number.isInteger(i) && !!leaders[i] && leaders[i].faction === f;

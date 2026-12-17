@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { leaders, byNumber } from '../src/game/catalog.js';
+import { leaders, byNumber, isSpecial } from '../src/game/catalog.js';
 import { starter, forms } from '../src/game/roster.js';
 import {
   createMatch,
@@ -67,6 +67,8 @@ test('Медик выбирает цель, чучело возвращает ш
   assert.deepEqual(h.field[0], [0, 11, 26]);
   const decoy = play(h, 1, { target: 26 });
   assert.ok(decoy.hands[0].includes(26));
+  assert.ok(isSpecial(fieldCard(decoy, 1)));
+  assert.equal(fieldCard(decoy, 1).art, 1);
   assert.equal(decoy.scores[0].sum, 6);
   assert.equal(play(h, 1, { target: 10 }), h);
 });
