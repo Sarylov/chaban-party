@@ -4,7 +4,7 @@ import { useLayoutEffect, useRef } from 'react';
 
 import { $ } from '../../browser/dom.js';
 import { Face, Icon } from '../cards/Card.jsx';
-import { describe, isWeather } from '../../game/catalog.js';
+import { describe, isSpecial } from '../../game/catalog.js';
 import { skillIcons } from '../cards/presentation.js';
 import { useCardTrack } from './useCardTrack.js';
 import { hideHint } from '../cards/hints.js';
@@ -149,7 +149,7 @@ function HandViewer({ cards, list, start, change, remaining, leave, replace, pla
           return (
             <div key={id} className="cardRule" aria-hidden={i !== index}>
               <b>
-                <Icon id={isWeather(c) ? c.symbol : skillIcons[c.a]} />
+                <Icon id={isSpecial(c) ? c.symbol : skillIcons[c.a]} />
                 {c.title}
               </b>
               {describe(c)}

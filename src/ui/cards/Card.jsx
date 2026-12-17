@@ -1,6 +1,6 @@
 import { memo } from 'react';
 
-import { isWeather } from '../../game/catalog.js';
+import { isSpecial } from '../../game/catalog.js';
 import { pic, icons, skillIcons } from './presentation.js';
 
 function Icon({ id }) {
@@ -11,7 +11,7 @@ function Icon({ id }) {
   );
 }
 const Face = memo(function CardFace({ card: c }) {
-  const weather = isWeather(c);
+  const weather = isSpecial(c);
   return (
     <div className={'fullcard' + (weather ? ' forecast w' + c.weather : '')}>
       <div className="picture" style={{ backgroundImage: pic(c) }}>
@@ -30,7 +30,7 @@ const Face = memo(function CardFace({ card: c }) {
       </div>
       <div className="quote">
         <b>{c.name}</b>
-        <span>{weather ? c.q : '«' + c.q + '»'}</span>
+        <span>{weather || c.slot !== undefined ? c.q : '«' + c.q + '»'}</span>
       </div>
     </div>
   );

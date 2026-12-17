@@ -1,73 +1,40 @@
-import { isWeather, forecasts, rows, powers, originals } from './catalog.js';
-import { specials } from './factions.js';
+import { isSpecial } from './catalog.js';
+import { catalogByKey, deckIssue } from './roster.js';
 
-function validate(list, faction) {
-  const roster = specials[faction];
-  if (!Array.isArray(list) || list.length < 12 || list.length > 64 + (roster?.length ?? 0))
-    throw Error('Нужно не менее 12 карт.');
+// Для сетевой игры и сохранений берём только оформление. Все боевые параметры локальные.
+export function decorate(base, item) {
+  if (isSpecial(base)) return { ...base, reserve: false };
+  const { name, q, i, photo } = item;
+  if (
+    ![name, q, photo].every((v) => typeof v === 'string') ||
+    !name.trim() ||
+    name.length > 22 ||
+    q.length > 110 ||
+    !Number.isInteger(i) ||
+    i < 0 ||
+    i >= 36 ||
+    photo.length > 220000 ||
+    (photo && !/^data:image\/jpeg;base64,[a-zA-Z0-9+/]+=*$/.test(photo))
+  )
+    throw Error('Не удалось прочитать карту.');
+  return { ...base, name, q, i, photo, reserve: false };
+}
+export function validate(list, faction) {
+  if (!Array.isArray(list) || list.length > 64) throw Error('Неверная колода.');
   const seen = new Set();
-  const checked = list.map((item) => {
-    if (item.slot !== undefined) {
-      const { slot } = item;
-      if (
-        !Number.isInteger(slot) ||
-        !roster?.[slot] ||
-        item.faction !== faction ||
-        item.reserve ||
-        seen.has('slot' + slot)
-      )
-        throw Error('Проверьте карты фракции.');
-      seen.add('slot' + slot);
-      return { ...roster[slot] };
-    }
-    if (isWeather(item)) {
-      if (!forecasts[item.weather] || seen.has(item.weather))
-        throw Error('Проверьте карты погоды.');
-      seen.add(item.weather);
-      return { ...forecasts[item.weather], reserve: !!item.reserve };
-    }
-    const { name, n, r, a, q, i, title, photo, reserve } = item;
+  const deck = list.map((item) => {
+    const base = catalogByKey.get(item?.key);
     if (
-      ![name, title, q, photo].every((v) => typeof v === 'string') ||
-      !name.trim() ||
-      !title.trim() ||
-      name.length > 22 ||
-      title.length > 32 ||
-      q.length > 110 ||
-      ![n, r, a, i].every(Number.isInteger) ||
-      n < 1 ||
-      n > 10 ||
-      !rows[r] ||
-      !powers[a] ||
-      !originals[i] ||
-      photo.length > 220000 ||
-      (photo && !/^data:image\/jpeg;base64,[a-zA-Z0-9+/]+=*$/.test(photo))
+      !base ||
+      item.reserve ||
+      seen.has(base.key) ||
+      (base.faction !== undefined && base.faction !== faction)
     )
-      throw Error('Не удалось прочитать карту.');
-    return { name, n, r, a, q, i, title, photo, reserve: !!reserve };
+      throw Error('Проверьте карты фракции.');
+    seen.add(base.key);
+    return decorate(base, item);
   });
-  if (checked.length - seen.size > 60) throw Error('Можно добавить не более 60 друзей.');
-  return checked;
+  const issue = deckIssue(deck);
+  if (issue) throw Error(issue);
+  return deck;
 }
-function completeCollection(list, legacy = false) {
-  const active = legacy && !list.some(isWeather);
-  return [
-    ...forecasts.map(
-      (c) => list.find((x) => x.weather === c.weather) || { ...c, reserve: !active },
-    ),
-    ...list.filter((c) => !isWeather(c)),
-  ];
-}
-
-function suggest(q) {
-  if (/голосов|короч|двух слов|слушай|сейчас расскажу/i.test(q) || q.length > 85) return 1;
-  if (/выхож|опозд|минут|еду|в пути|почти|уже тут/i.test(q)) return 2;
-  if (/спит|спать|ноч|утр|поздно/i.test(q)) return 7;
-  if (/кто|собира|го |давайте|встреч|созвон/i.test(q)) return 3;
-  if (/молчу|чита|тихо|тишин/i.test(q)) return 4;
-  if (/ответ|сам ты|мем|зато|а вот/i.test(q)) return 5;
-  if (/телефон|связ|интернет|офлайн/i.test(q)) return 6;
-  return 0;
-}
-
-export { validate, completeCollection, suggest };

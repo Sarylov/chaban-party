@@ -426,3 +426,9 @@ main footer #settingsMenu {
     height: 13dvh;
   }
 }
+
+@media (max-width: 620px) {
+  #matchDock #hand:has(> .handcard:nth-child(13)) .handcard {
+    width: calc(14.28% - 4.4px);
+  }
+}

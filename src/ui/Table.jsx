@@ -5,7 +5,7 @@ import { $ } from '../browser/dom.js';
 import { popup } from './dialogs/modal.js';
 import { Icon } from './cards/Card.jsx';
 import { factions, sideFaction } from '../game/factions.js';
-import { rows, isWeather, forecasts } from '../game/catalog.js';
+import { rows, isSpecial, forecasts } from '../game/catalog.js';
 import { icons, skillIcons, pic, portrait } from './cards/presentation.js';
 import { hideHint, showHint } from './cards/hints.js';
 import { tone } from '../browser/sound.js';
@@ -19,7 +19,11 @@ function Station({ side: s, info, match, actions }) {
     c = captains[s],
     remaining = 2 - wins[1 - s],
     count = hands[s].length;
-  const status = [passed[s] ? 'Пас' : '', info.bonus ? 'Бонус +' + info.bonus : '']
+  const status = [
+    passed[s] ? 'Пас' : '',
+    info.bonus ? 'Бонус +' + info.bonus : '',
+    match.effects[s].elixir ? 'Эликсир' : '',
+  ]
     .filter(Boolean)
     .join(' · ');
   return (
@@ -81,7 +85,7 @@ const MiniCard = memo(function MiniCard({ id, card: c, chosen, side = -1, value,
   const { selectCard, zoom } = actions;
   const hand = side === -1,
     n = value ?? c.n,
-    weather = isWeather(c);
+    weather = isSpecial(c);
   const kind = hand ? 'handcard' + (chosen ? ' chosen' : '') : 'unit';
   function press(e) {
     e.stopPropagation();
@@ -115,7 +119,9 @@ const MiniCard = memo(function MiniCard({ id, card: c, chosen, side = -1, value,
         if (hand && e.currentTarget.matches(':focus-visible')) showHint(e.currentTarget, c);
       }}
       onBlur={hideHint}
-      aria-label={c.name + (weather ? ' · Погода' : ' ' + n + ' ' + rows[c.r] + ' · ' + c.title)}
+      aria-label={
+        c.name + (weather ? ' · Особая карта' : ' ' + n + ' ' + rows[c.r] + ' · ' + c.title)
+      }
       title={hand ? undefined : c.name + ' · ' + rows[c.r] + ' · ' + c.title}
       style={{ backgroundImage: pic(c) }}
     >
@@ -142,7 +148,8 @@ function Lane({ r, side: s, info, active, match, actions, selected }) {
   const { cards, boost, climate, actor } = match;
   const ok = active && acceptsCard(cards[selected], s, r, actor),
     frost = climate.has(r),
-    buff = boost[s] === r;
+    buff = boost[s] === r,
+    fort = match.effects[s].fort && r === 2;
   return (
     <div
       data-side={s}
@@ -157,7 +164,14 @@ function Lane({ r, side: s, info, active, match, actions, selected }) {
       <div className="laneName" title={rows[r] + (buff ? ' · Поддержка лидера' : '')}>
         <Icon id={icons[r]} />
         <span>{rows[r]}</span>
-        {buff && <b className="multiplier">×2</b>}
+        {(buff || fort) && (
+          <b className="multiplier">
+            +
+            {(buff
+              ? Math.min(3, info.groups[r].filter((id) => cards[id].a !== 16).length) * 2
+              : 0) + (fort && info.groups[r].some((id) => cards[id].a !== 16) ? 6 : 0)}
+          </b>
+        )}
       </div>
       <div className="played">
         {frost && (
@@ -170,7 +184,7 @@ function Lane({ r, side: s, info, active, match, actions, selected }) {
             actions={actions}
             key={i}
             id={i}
-            card={cards[i]}
+            card={info.forms[i] ?? cards[i]}
             side={s}
             value={info.values[i]}
           />

@@ -1,5 +1,5 @@
 import { createMatch, reduceMatch, matchOver, remainingSwaps } from '../game/match.js';
-import { leaders, allowedLeader, isWeather } from '../game/catalog.js';
+import { leaders, allowedLeader, isSpecial } from '../game/catalog.js';
 import { factions } from '../game/factions.js';
 import { validate } from '../game/collection.js';
 import { evaluate } from '../game/scoring.js';
@@ -72,6 +72,8 @@ export function snapshot({ game: g, phase, ready }) {
     results,
     boost,
     passed,
+    opening: g.opening,
+    effects: g.effects,
     hand: g.hands[1],
     otherCount: g.hands[0].length,
     pileSizes: g.drawPiles.map((p) => p.length),
@@ -89,10 +91,24 @@ export function readSnapshot(s, players) {
     ids.length <= deckSizes[side] &&
     ids.every((id) => integer(id, cards.length - 1) && (id < deckSizes[0] ? 0 : 1) === side);
   check(
+    pair(
+      s.effects,
+      (e, i) =>
+        e &&
+        Object.keys(e).every(
+          (k) =>
+            ['fort', 'elixir'].includes(k) &&
+            e[k] === true &&
+            s.grave[i]?.some((id) => cards[id]?.spell === k),
+        ),
+    ),
+  );
+  check(
     ['deal', 'play', 'round'].includes(s.phase) &&
       integer(s.round, 3) &&
       s.round >= 1 &&
-      integer(s.turn, 1),
+      integer(s.turn, 1) &&
+      integer(s.opening, 1),
   );
   for (const flags of [s.ready, s.played, s.command, s.passed])
     check(pair(flags, (b) => typeof b === 'boolean'));
@@ -103,21 +119,34 @@ export function readSnapshot(s, players) {
   );
   check(
     validIds(s.hand, 1) &&
-      s.hand.length <= 11 &&
-      integer(s.otherCount, 11) &&
+      s.hand.length <= deckSizes[1] &&
+      integer(s.otherCount, deckSizes[0]) &&
       pair(s.pileSizes, (n, i) => integer(n, deckSizes[i])),
   );
   check(
     pair(s.grave, validIds) &&
-      pair(s.field, (ids, i) => validIds(ids, i) && ids.every((id) => !isWeather(cards[id]))),
+      pair(
+        s.field,
+        (ids, i) =>
+          Array.isArray(ids) &&
+          ids.length <= cards.length &&
+          ids.every(
+            (id) =>
+              integer(id, cards.length - 1) &&
+              !isSpecial(cards[id]) &&
+              (id < deckSizes[0] ? 0 : 1) === (cards[id].a === 11 ? 1 - i : i),
+          ),
+      ),
   );
+  const revealed = [...s.hand, ...s.grave.flat(), ...s.field.flat()];
+  check(new Set(revealed).size === revealed.length);
   check(Array.isArray(s.weather) && s.weather.length <= 3 && s.weather.every((n) => integer(n, 2)));
   check(
     Array.isArray(s.results) &&
       s.results.length === s.round - Number(s.phase !== 'round') &&
       s.results.every((row) => pair(row, (n) => integer(n, 10000))),
   );
-  check(Array.isArray(s.log) && s.log.length <= 40);
+  check(Array.isArray(s.log) && s.log.length <= cards.length + 10);
   const log = s.log.map(([r, side, title, points]) => {
     check(
       integer(r, 3) &&
@@ -131,6 +160,8 @@ export function readSnapshot(s, players) {
   });
   const { round, turn, wins, swaps, played, command, grave, field, results, boost, passed } = s;
   const game = {
+    opening: s.opening,
+    effects: s.effects,
     online: true,
     actor: 1,
     local: false,

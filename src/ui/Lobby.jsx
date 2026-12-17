@@ -1,7 +1,8 @@
 import { Face, Icon } from './cards/Card.jsx';
 import { factions } from '../game/factions.js';
 import { chooseFaction, Crest } from './dialogs/Factions.jsx';
-import { isWeather, rows, describe } from '../game/catalog.js';
+import { deckIssue } from '../game/roster.js';
+import { isSpecial, rows, describe } from '../game/catalog.js';
 import { icons, portrait } from './cards/presentation.js';
 import { popup } from './dialogs/modal.js';
 import { editor } from './dialogs/editor.js';
@@ -12,7 +13,9 @@ function CardPool({ reserve, items, moveCard }) {
   ids.sort((a, b) => Number(items[b].slot !== undefined) - Number(items[a].slot !== undefined));
   return (
     <div className={'pool ' + (reserve ? 'reserve' : 'picked')}>
-      <h2>{reserve ? 'Коллекция карт' : 'Карты в колоде'}</h2>
+      <h2>
+        {reserve ? 'Коллекция карт' : 'Карты в колоде'} · {ids.length}
+      </h2>
       <div className="gridCards" id={reserve ? 'bank' : 'activeDeck'}>
         {!ids.length && (
           <div className="empty">
@@ -23,7 +26,7 @@ function CardPool({ reserve, items, moveCard }) {
         )}
         {ids.map((i) => {
           const c = items[i],
-            weather = isWeather(c);
+            weather = isSpecial(c);
           return (
             <div className="tile" key={i}>
               <button
@@ -35,7 +38,7 @@ function CardPool({ reserve, items, moveCard }) {
               >
                 <Face card={c} />
               </button>
-              {c.slot !== undefined ? (
+              {c.faction !== undefined && (
                 <button
                   className="exclusive"
                   aria-label={'Способность · ' + c.name}
@@ -46,17 +49,16 @@ function CardPool({ reserve, items, moveCard }) {
                 >
                   <Crest faction={c.faction} />
                 </button>
-              ) : (
-                !weather && (
-                  <button
-                    data-edit={i}
-                    title="Изменить карту"
-                    aria-label={'Изменить карту ' + c.name}
-                    onClick={() => editor(i)}
-                  >
-                    <Icon id="quill" />
-                  </button>
-                )
+              )}
+              {!weather && (
+                <button
+                  data-edit={i}
+                  title="Изменить карту"
+                  aria-label={'Изменить карту ' + c.name}
+                  onClick={() => editor(c.index)}
+                >
+                  <Icon id="quill" />
+                </button>
               )}
             </div>
           );
@@ -71,6 +73,7 @@ export function Lobby({
   changeFaction,
   boss,
   moveCard,
+  reset,
   launch,
   chooseLeader,
   showRules,
@@ -79,11 +82,12 @@ export function Lobby({
   cancelInvite,
 }) {
   const deck = items.filter((c) => !c.reserve),
-    count = deck.length;
+    count = deck.length,
+    issue = deckIssue(deck);
   const stats = [
-    ['Карт в колоде', count, 'cards'],
+    ['Отряды', count - deck.filter(isSpecial).length + ' / 22', 'cards'],
     ...rows.map((n, r) => [n, deck.filter((c) => c.r === r).length, icons[r]]),
-    ['Погода', deck.filter(isWeather).length, 'cloud'],
+    ['Особые', deck.filter(isSpecial).length, 'cloud'],
     ['Общая сила', deck.reduce((v, c) => v + c.n, 0), 'star'],
   ];
   return (
@@ -134,15 +138,15 @@ export function Lobby({
           ))}
         </div>
         <div className="gameModes">
-          <button id="go" disabled={count < 12} onClick={invite ? online : launch}>
-            {count < 12 ? 'Нужно ещё ' + (12 - count) : invite ? 'Войти в игру' : 'С ботом'}
+          <button id="go" disabled={!!issue} onClick={invite ? online : launch}>
+            {issue ? issue : invite ? 'Войти в игру' : 'С ботом'}
           </button>
           {invite ? (
             <button id="cancelInvite" onClick={cancelInvite}>
               Отказаться
             </button>
           ) : (
-            <button id="online" disabled={count < 12} onClick={online}>
+            <button id="online" disabled={!!issue} onClick={online}>
               <Icon id="friends" />С другом
             </button>
           )}
@@ -152,6 +156,9 @@ export function Lobby({
       <div className="hint">
         <button id="about" onClick={showRules}>
           Правила
+        </button>
+        <button id="resetDeck" onClick={reset}>
+          Сбросить сборку
         </button>
         <button id="guide" onClick={showDeckGuide}>
           Как собрать колоду

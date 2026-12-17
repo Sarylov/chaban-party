@@ -11,7 +11,7 @@ export function chooseLeader(faction, chosen, select) {
   const options = leaders
     .map((c, i) => ({ c, i }))
     .filter(({ i }) => allowedLeader(i, faction))
-    .sort((a, b) => Number(b.c.faction === faction) - Number(a.c.faction === faction))
+    .sort((a, b) => b.i - a.i)
     .map(
       ({ c, i }) =>
         '<button data-captain="' +
@@ -23,17 +23,18 @@ export function chooseLeader(faction, chosen, select) {
         '<span><b>' +
         c.name +
         '</b><small>' +
-        (c.faction !== undefined
-          ? factions[faction].name
-          : c.passive
-            ? 'Пассивно'
-            : 'Раз за партию') +
+        (c.passive ? 'Пассивно' : 'Раз за партию') +
         '</small><span>' +
         c.description +
         '</span></span></button>',
     )
     .join('');
-  popup('Выбор лидера', '<div class="leaderList">' + options + '</div>');
+  popup(
+    'Выбор лидера',
+    '<p>У каждого лидера своя сборка. Изменения сохраняются автоматически.</p><div class="leaderList">' +
+      options +
+      '</div>',
+  );
   $('#modal').className = 'leaderPicker';
 
   $$('[data-captain]').forEach(
@@ -45,7 +46,7 @@ export function chooseLeader(faction, chosen, select) {
   );
 }
 export function commander(match, s, activate) {
-  const { captains, actor, cover, ended, passed, turn, command, climate } = match;
+  const { captains, actor, cover, ended, passed, turn, command } = match;
   const c = captains[s],
     own = s === actor,
     can =
@@ -57,9 +58,9 @@ export function commander(match, s, activate) {
       turn === s &&
       leaderAvailable(match, s);
   const clan = factions[sideFaction(match, s)];
-  const { bonus, leaderBonus } = match.scores[s];
+  const { bonus, leaderBonus, initiative } = match.scores[s];
   const state =
-    c.faction !== undefined
+    c.passive && !c.extraCard
       ? 'Постоянный бонус лидера в этом раунде +' + leaderBonus
       : c.passive
         ? 'Пассивное умение сработало при раздаче.'
@@ -67,11 +68,9 @@ export function commander(match, s, activate) {
           ? 'Умение уже использовано в этой партии.'
           : !own
             ? 'Соперник ещё может применить умение.'
-            : c.clear && !climate.size
-              ? 'Сейчас на поле нет непогоды.'
-              : turn !== s
-                ? 'Дождитесь своего хода.'
-                : 'Займёт ход. Карты останутся в руке.';
+            : turn !== s
+              ? 'Дождитесь своего хода.'
+              : 'Займёт ход. Карты останутся в руке.';
   popup(
     'Лидер · ' + playerName(match, s),
     '<div class="leaderDetail">' +
@@ -85,17 +84,14 @@ export function commander(match, s, activate) {
       '</p><p>' +
       clan.name +
       ' · +' +
-      (bonus - leaderBonus) +
+      (bonus - leaderBonus - initiative) +
       '. ' +
       clan.rule +
+      (initiative ? ' Первый ход даёт ещё +2.' : '') +
       '</p><p>' +
       state +
       '</p>' +
-      (can
-        ? '<button id="activateLeader" class="gold">' +
-          (c.clear ? 'Снять непогоду' : 'Усилить ряд ×2') +
-          '</button>'
-        : '') +
+      (can ? '<button id="activateLeader" class="gold">' + 'Усилить ряд' + '</button>' : '') +
       '</div>',
   );
   if (can)

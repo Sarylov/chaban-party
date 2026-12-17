@@ -1,53 +1,39 @@
-import { isWeather } from './catalog.js';
-import { leaderAvailable } from './match.js';
-import { evaluate } from './scoring.js';
+import { isSpecial } from './catalog.js';
+import { reduceMatch, leaderAvailable } from './match.js';
 
-function preview(state, id) {
-  const card = state.cards[id];
-  const [human, bot] = state.field;
-  if (!isWeather(card)) return evaluate(state, [human, [...bot, id]]);
-  const weather = new Set(state.climate.keys());
-  if (card.weather === 3) weather.clear();
-  else weather.add(card.weather);
-  return evaluate(state, state.field, weather);
-}
-function shouldUseLeader(state, lead) {
-  const extra = state.scores[1].totals[state.captains[1].row];
-  if (!leaderAvailable(state, 1) || !extra || (state.passed[0] && lead > 0)) return false;
-  return (
-    (state.passed[0] && lead + extra > 0) ||
-    !state.hands[1].length ||
-    state.round === 3 ||
-    (lead < 0 && state.field[1].length >= 2)
-  );
-}
-function shouldPass(state, options, lead) {
-  const rivalPassed = state.passed[0];
-  if (!options.length || (rivalPassed && lead > 0)) return true;
-  if (state.wins[0] !== 1) {
-    const bestGain = options.at(-1).gain;
-    const invested = state.field[1].length >= 2;
-    if (invested && (lead >= 10 || lead < -bestGain - 7)) return true;
-    if (rivalPassed && lead + bestGain <= 0 && options.length <= 3) return true;
-  }
-  return !rivalPassed && lead > 3 && options.length === 1 && state.round === 1;
-}
+// Оба места за столом оцениваются одинаково. Бот не смотрит в чужую руку.
 export function chooseMove(state, random = Math.random) {
-  if (state.ended || state.turn !== 1) throw Error('Сейчас не ход бота');
-  const lead = state.scores[1].sum - state.scores[0].sum;
-  if (shouldUseLeader(state, lead)) return { type: 'leader', side: 1 };
-  const options = state.hands[1]
-    .map((id) => {
-      const [human, bot] = preview(state, id);
-      return { id, gain: bot.sum - human.sum - lead };
-    })
-    .filter(({ id, gain }) => !isWeather(state.cards[id]) || gain > 0)
-    .sort((a, b) => a.gain - b.gain);
-  if (shouldPass(state, options, lead)) return { type: 'pass', side: 1 };
-  // После паса достаточно самого дешёвого хода, который выводит нас вперёд.
-  const winning = state.passed[0] && options.find((option) => option.gain + lead > 0);
-  const offset =
-    !state.passed[0] && state.round === 1 ? Math.floor(random() * Math.min(4, options.length)) : 0;
-  const choice = winning || options.at(-1 - offset);
-  return { type: 'play', side: 1, id: choice.id };
+  const side = state.turn,
+    other = 1 - side;
+  if (state.ended || state.cover) throw Error('Нет доступного хода');
+  const lead = state.scores[side].sum - state.scores[other].sum;
+  const passed = state.passed[other];
+  const pass = { type: 'pass', side };
+  if (passed && lead > 0) return pass;
+  const actions = state.hands[side].map((id) => ({ type: 'play', side, id }));
+  if (leaderAvailable(state, side)) actions.push({ type: 'leader', side });
+  const options = [];
+  for (const action of actions) {
+    const next = reduceMatch(state, action);
+    const gain = next.scores[side].sum - next.scores[other].sum - lead;
+    const card = state.cards[action.id];
+    const drawn = next.hands[side].length - state.hands[side].length + Number(!!card);
+    if ((!card || isSpecial(card)) && gain <= 0) continue;
+    // Добор окупается в следующих ходах. Медика лучше оставить до появления отбоя.
+    const saveMedic = card?.a === 12 && next.grave[side].length === state.grave[side].length;
+    const value = gain + drawn * 7 - (saveMedic ? 4 : 0);
+    options.push({ action, gain, value });
+  }
+  if (!options.length) return pass;
+  options.sort((a, b) => a.value - b.value);
+  const best = options.at(-1);
+  if (passed) {
+    const win = options.find((o) => lead + o.gain > 0);
+    if (win) return win.action;
+  }
+  if (!state.wins[other] && state.field[side].length >= 2 && (lead >= 11 || lead < -best.value - 9))
+    return pass;
+  if (!passed && state.round === 1 && options.length >= 3 && random() < 0.45)
+    return options.at(-2).action;
+  return best.action;
 }

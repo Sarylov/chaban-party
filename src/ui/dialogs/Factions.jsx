@@ -1,6 +1,7 @@
 import { createRoot } from 'react-dom/client';
 import { $ } from '../../browser/dom.js';
-import { factions, factionLeaders, specials } from '../../game/factions.js';
+import { specials } from '../../game/roster.js';
+import { factions, factionLeaders } from '../../game/factions.js';
 import { Icon } from '../cards/Card.jsx';
 import { popup, mountDialog, closePopup } from './modal.js';
 
@@ -41,7 +42,7 @@ export function chooseFaction(chosen, select) {
               {leader.name} · {leader.skill}
             </small>
             <span className="clanCards">
-              {specials[f].map((c) => (
+              {specials[f].slice(0, 3).map((c) => (
                 <span
                   key={c.i}
                   style={{ backgroundImage: 'var(--p' + c.i + ')' }}
@@ -53,7 +54,7 @@ export function chooseFaction(chosen, select) {
           </span>
         </button>
       ))}
-      <p>У каждой фракции своя колода и лидер. Выбор сохраняется автоматически.</p>
+      <p>У каждой фракции два лидера. Состав колоды сохраняется отдельно для каждого.</p>
     </>,
   );
 }

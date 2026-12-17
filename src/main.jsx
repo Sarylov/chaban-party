@@ -3,12 +3,14 @@ import { flushSync } from 'react-dom';
 
 import { createMatch, reduceMatch, remainingSwaps, matchOver } from './game/match.js';
 import { chooseMove } from './game/bot.js';
-import { forecasts, originals, leaders } from './game/catalog.js';
-import { factions, specials } from './game/factions.js';
+import { leaders } from './game/catalog.js';
+import { starter, deckIssue } from './game/roster.js';
+import { factions } from './game/factions.js';
 import { $ } from './browser/dom.js';
 import {
   roster,
   toggleCard,
+  resetDeck,
   changeFaction,
   preferences,
   savePreferences,
@@ -130,6 +132,7 @@ function syncMatch({ game, phase: next, ready }) {
 
 function renderLobby() {
   $('#lobby').dataset.f = preferences.faction;
+  $('#lobby').style.setProperty('--cloth', factions[preferences.faction].color);
   flushSync(() =>
     lobby.render(
       <Lobby
@@ -138,6 +141,12 @@ function renderLobby() {
         changeFaction={changeFaction}
         boss={leaders[preferences.leaderIndex]}
         moveCard={moveCard}
+        reset={() => {
+          if (confirm('Вернуть готовую сборку этого лидера? Ваши фото и подписи сохранятся.')) {
+            resetDeck();
+            renderLobby();
+          }
+        }}
         invite={invitation !== null}
         online={openRoom}
         cancelInvite={() => {
@@ -186,15 +195,17 @@ function showBoard() {
 }
 function launch() {
   const cards = roster().filter((card) => !card.reserve);
-  if (cards.length < 12) return;
+  if (deckIssue(cards)) return;
   showBoard();
   const opponent =
     (preferences.faction + 1 + Math.floor(Math.random() * (factions.length - 1))) % factions.length;
-  const botDeck = [...forecasts, ...specials[opponent], ...originals.slice(0, 9)];
+  const options = leaders.map((l, i) => (l.faction === opponent ? i : -1)).filter((i) => i >= 0);
+  const botLeader = options[Math.floor(Math.random() * options.length)];
+  const botDeck = starter(opponent, botLeader);
   match = createMatch({
     decks: [cards, botDeck],
     online: false,
-    captains: [leaders[preferences.leaderIndex], leaders.find((c) => c.faction === opponent)],
+    captains: [leaders[preferences.leaderIndex], leaders[botLeader]],
     faction: [preferences.faction, opponent],
   });
   showTurn();

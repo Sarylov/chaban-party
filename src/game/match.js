@@ -1,15 +1,23 @@
 import { isWeather, rows } from './catalog.js';
+import { deckIssue } from './roster.js';
+import { resetTable, place } from './effects.js';
 import { evaluate } from './scoring.js';
 
 export function acceptsCard(card, side, row, actor) {
   if (!card || !rows[row] || ![0, 1].includes(side)) return false;
+  if (card.spell)
+    return card.spell === 'ambush'
+      ? side !== actor && row === 1
+      : card.spell === 'burn'
+        ? side !== actor
+        : side === actor && (card.spell !== 'fort' || row === 2);
   return isWeather(card)
-    ? card.weather === 3 || card.weather === row
-    : side === actor && card.r === row;
+    ? card.weather === 3 || (card.zones?.includes(row) ?? card.weather === row)
+    : side === (card.a === 11 ? 1 - actor : actor) && card.r === row;
 }
-export function leaderAvailable({ captains, command, climate }, side) {
+export function leaderAvailable({ captains, command }, side) {
   const leader = captains[side];
-  return !command[side] && !leader.passive && (!leader.clear || climate.size > 0);
+  return !command[side] && !leader.passive;
 }
 export function remainingSwaps(state) {
   const s = state.actor;
@@ -32,7 +40,11 @@ export function createMatch(
   random = Math.random,
 ) {
   const [first, second] = decks ?? [cards, cards];
-  if (Math.min(first.length, second.length) < 12) throw Error('Для партии нужно не меньше 12 карт');
+  if (decks) {
+    const issue = deckIssue(first) || deckIssue(second);
+    if (issue) throw Error(issue);
+  } else if (Math.min(first.length, second.length) < 12)
+    throw Error('Для партии нужно не меньше 12 карт');
   // В сетевой игре у каждой колоды свой диапазон идентификаторов, даже при совпадении имён.
   const drawPiles = [
     shuffledIds(first, random),
@@ -49,7 +61,7 @@ export function createMatch(
     faction,
     local,
     round: 1,
-    turn: 0,
+    turn: online && random() < 0.5 ? 1 : 0,
     wins: [0, 0],
     swaps: [0, 0],
     played: [false, false],
@@ -60,39 +72,35 @@ export function createMatch(
     log: [],
     results: [],
   };
+  game.opening = game.turn;
   return beginRound(game);
 }
 
 // Изменяются только массивы копии. Иллюстрации и описания не копируются при ходе.
 function copyMatch(state) {
-  const next = { ...state, climate: new Map(state.climate) };
+  const next = {
+    ...state,
+    effects: state.effects.map((e) => ({ ...e })),
+    climate: new Map(state.climate),
+  };
   for (const key of ['hands', 'field', 'drawPiles', 'grave'])
     next[key] = state[key].map((ids) => ids.slice());
   for (const key of ['passed', 'boost', 'command', 'swaps', 'wins', 'played'])
     next[key] = state[key].slice();
   return next;
 }
-function clearWeather(game) {
-  for (const { owner, id } of game.climate.values()) game.grave[owner].push(id);
-  game.climate.clear();
-}
-function place(game, side, id) {
-  const card = game.cards[id],
-    hand = game.hands[side];
-  hand.splice(hand.indexOf(id), 1);
-  if (!isWeather(card)) {
-    game.field[side].push(id);
-    return;
-  }
-  const row = card.weather;
-  if (row === 3) clearWeather(game);
-  if (row === 3 || game.climate.has(row)) game.grave[side].push(id);
-  else game.climate.set(row, { owner: side, id });
-}
 function beginRound(game) {
-  clearWeather(game);
-  game.field.forEach((ids, s) => game.grave[s].push(...ids));
-  game.field = [[], []];
+  resetTable(game);
+  if (
+    game.round === 3 &&
+    game.hands.every((h) => !h.some((i) => Number.isInteger(game.cards[i].r)))
+  ) {
+    for (const side of [0, 1]) {
+      const pile = game.drawPiles[side];
+      const index = pile.findIndex((i) => Number.isInteger(game.cards[i].r));
+      if (index >= 0) game.hands[side].push(...pile.splice(index, 1));
+    }
+  }
   game.boost = [-1, -1];
   game.ended = false;
   game.passed = game.hands.map((h) => h.length === 0);
@@ -147,9 +155,8 @@ export function reduceMatch(state, { type, id, side }) {
   if (type === 'leader') {
     const leader = game.captains[side];
     game.command[side] = true;
-    if (leader.clear) clearWeather(game);
-    else game.boost[side] = leader.row;
-    label = leader.name + ' · ' + (leader.clear ? 'Снята непогода' : rows[leader.row] + ' ×2');
+    game.boost[side] = leader.row;
+    label = leader.name + ' · ' + rows[leader.row] + ' · сбор';
   } else if (type === 'pass') {
     game.passed[side] = true;
     label = 'Пас';
@@ -157,7 +164,9 @@ export function reduceMatch(state, { type, id, side }) {
     place(game, side, id);
     label = game.cards[id].name;
   }
-  if (!game.hands[side].length && !leaderAvailable(game, side)) game.passed[side] = true;
+  for (const s of [0, 1]) {
+    if (!game.hands[s].length && !leaderAvailable(game, s)) game.passed[s] = true;
+  }
   game.scores = evaluate(game);
   const points = game.scores.map((s) => s.sum).join(' ∶ ');
   game.log = [[game.round, playerName(game, side), label, points], ...state.log];

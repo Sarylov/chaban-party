@@ -10,6 +10,22 @@ const powers = [
   ['Ответка', 'Получает +2 за каждую карту соперника в таком же ряду.'],
   ['Вне зоны доступа', 'Не теряет силу от голосовых соперника.'],
   ['Ночная смена', 'Получает +4 во втором и третьем раундах.'],
+  ['Три дороги', 'Получает +5, если вы заняли все три ряда.'],
+  ['Перекличка', 'По +2 за каждый другой отряд в ряду, максимум +6.'],
+  ['На двоих', 'Получает +5, пока в своём ряду ровно два отряда.'],
+  ['Разведка', 'Занимает ряд соперника и даёт ему свою силу. Вы берёте две карты.'],
+  [
+    'Первая помощь',
+    'Из отбоя возвращается отряд с наибольшей базовой силой, кроме героев, медиков и разведчиков.',
+  ],
+  ['Перекличка', 'Вызывает союзника из колоды.'],
+  ['Связка', 'Вместе с напарником получает +4.'],
+  ['Преображение', 'Меняет форму в занятом ряду.'],
+  ['Герой', 'Сила постоянна. Невосприимчив к погоде, усилениям и огню.'],
+  ['Точный удар', 'Убирает сильнейший обычный отряд с силой от 8 в таком же ряду врага.'],
+  ['Знамя', 'Прибавляет по 1 каждому другому обычному отряду в своём ряду.'],
+  ['Прикрытие', 'Получает +4 при непогоде в любом ряду.'],
+  ['Резерв', 'Получает +3 после паса соперника.'],
 ];
 const originals = [
   ['Макс', 5, 2, 0, 'Я взял гитару. Кто помнит второй куплет?'],
@@ -43,6 +59,7 @@ const originals = [
   a,
   q,
   i,
+  key: 'friend-' + i,
   reserve: i >= 12,
   title: powers[a][0],
   photo: '',
@@ -79,6 +96,7 @@ const forecasts = [
   ],
 ].map(([name, symbol, title, description, q], weather) => ({
   weather,
+  key: 'sky-' + weather,
   name,
   symbol,
   title,
@@ -90,53 +108,34 @@ const forecasts = [
 const isWeather = (c) => Number.isInteger(c?.weather);
 const describe = (c) => c.description ?? powers[c.a][1];
 
-// Порядок первых трёх лидеров сохранён для ранее выбранных портретов.
+const rally = (name, portrait, faction, row) => ({
+  name,
+  portrait,
+  faction,
+  row,
+  skill: 'Сбор отряда',
+  description:
+    rows[row] + ' получает по +2 за обычный отряд, максимум +6 до конца раунда. Занимает ход.',
+});
 const leaders = [
-  {
-    portrait: 2,
-    name: 'Староста',
-    skill: 'Все на сбор',
-    row: 0,
-    description: 'Удваивает силу вашего ближнего ряда до конца раунда.',
-  },
-  {
-    portrait: 4,
-    name: 'Провидица',
-    skill: 'Просвет',
-    clear: true,
-    description: 'Снимает всю непогоду с обеих сторон поля.',
-  },
-  {
-    portrait: 10,
-    name: 'Кузнец',
-    skill: 'Двойная закалка',
-    row: 2,
-    description: 'Удваивает силу ваших осадных карт до конца раунда.',
-  },
-  {
-    portrait: 6,
-    name: 'Следопыт',
-    skill: 'Зоркий глаз',
-    row: 1,
-    description: 'Удваивает силу ваших стрелков до конца раунда.',
-  },
+  rally('Староста', 2, 2, 0),
+  rally('Ловчая', 4, 3, 1),
+  rally('Кузнец', 10, 0, 2),
+  rally('Штурман', 6, 4, 0),
   {
     portrait: 0,
     name: 'Сказитель',
     skill: 'Ещё один гость',
+    faction: 1,
     passive: true,
     extraCard: true,
-    description: 'В начале партии вы получаете 11 карт вместо 10.',
+    description: 'Начинаете с 11 картами вместо 10.',
   },
   ...factionLeaders,
 ];
 
 export function allowedLeader(index, faction) {
-  const leader = leaders[index];
-  return (
-    Number.isInteger(index) &&
-    !!leader &&
-    (leader.faction === undefined || leader.faction === faction)
-  );
+  return Number.isInteger(index) && leaders[index]?.faction === faction && !!leaders[index];
 }
-export { rows, powers, originals, forecasts, isWeather, describe, leaders };
+const isSpecial = (card) => isWeather(card) || !!card?.spell;
+export { rows, powers, originals, forecasts, isWeather, isSpecial, describe, leaders };

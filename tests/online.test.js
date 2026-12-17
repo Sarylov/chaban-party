@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { originals, forecasts } from '../src/game/catalog.js';
+import { starter } from '../src/game/roster.js';
 import { advance, duel, readSnapshot, setup, snapshot } from '../src/network/duel.js';
 import { startSession } from '../src/network/session.js';
 import { identity } from '../src/network/transport.js';
 import { setTimeout as sleep } from 'node:timers/promises';
 
-const first = setup({ cards: originals.slice(0, 12), leader: 4, faction: 2 });
-const second = setup({ cards: [...forecasts, ...originals.slice(0, 12)], leader: 0, faction: 1 });
+const first = setup({ cards: starter(1, 4), leader: 4, faction: 1 });
+const second = setup({ cards: starter(0, 2), leader: 2, faction: 0 });
 const players = [first, second];
 function create() {
   let room = duel(players, () => 0.5);
@@ -24,28 +24,30 @@ function create() {
 test('Две колоды с разными лидерами, независимыми заменами и ограничением на ход', () => {
   const d = create();
   const { game } = d.current;
-  assert.deepEqual(game.deckSizes, [12, 16]);
+  assert.deepEqual(game.deckSizes, [26, 26]);
   assert.deepEqual(
     game.hands.map((h) => h.length),
     [11, 10],
   );
-  assert.equal(game.cards[0].name, game.cards[16].name);
-  assert.equal(d.move(1, 'play', 12).game, game);
+  assert.equal(game.cards[0].name, game.cards[26].name);
+  assert.equal(d.move(1, 'play', 26).game, game);
   assert.equal(d.move(1, 'swap', 0).game, game);
-  d.move(1, 'swap', 12);
-  assert.equal(d.current.game.hands[1][0], 22);
+  d.move(1, 'swap', 26);
+  assert.equal(d.current.game.hands[1][0], 36);
   d.move(0, 'swap', 1);
+  assert.deepEqual(d.current.ready, [false, false]);
+  d.move(0, 'done');
   assert.deepEqual(d.current.ready, [true, false]);
   assert.equal(d.current.game.hands[0][1], 11);
   d.move(1, 'done');
   assert.equal(d.current.phase, 'play');
   const before = d.current;
   assert.equal(d.move(1, 'pass'), before);
-  assert.equal(d.move(0, 'play', 16), before);
+  assert.equal(d.move(0, 'play', 28), before);
   assert.equal(d.move(0, 'swap', 2), before);
-  d.move(0, 'play', 0);
-  d.move(1, 'play', 16);
-  assert.deepEqual(d.current.game.field, [[0], [16]]);
+  d.move(0, 'play', 2);
+  d.move(1, 'play', 28);
+  assert.deepEqual(d.current.game.field, [[2], [28]]);
   assert.equal(d.move(0, 'leader').game.turn, 0);
   d.move(0, 'pass');
   d.move(1, 'leader');
@@ -55,14 +57,14 @@ test('Две колоды с разными лидерами, независим
   assert.equal(d.current.game.round, 1);
   d.move(0, 'next');
   assert.equal(d.current.game.round, 2);
-  assert.deepEqual(d.current.game.grave, [[0], [16]]);
+  assert.deepEqual(d.current.game.grave, [[2], [28]]);
 });
 test('Снимок скрывает руку ведущего и порядок колод. У гостя совпадают погода и очки', () => {
   const d = create();
   d.move(0, 'done');
   d.move(1, 'done');
   d.move(0, 'play', 1);
-  d.move(1, 'play', 12);
+  d.move(1, 'play', 26);
   const state = JSON.parse(JSON.stringify(snapshot(d.current)));
   for (const key of ['hands', 'drawPiles', 'cards', 'scores']) assert.ok(!(key in state));
   const { game } = readSnapshot(state, players);
@@ -75,7 +77,7 @@ test('Снимок скрывает руку ведущего и порядок 
   assert.throws(() => readSnapshot({ ...state, hand: [0] }, players));
   assert.throws(() => readSnapshot({ ...state, log: [[1, 0, 'ок', '<img>']] }, players));
   assert.throws(() => setup({ ...first, leader: 100 }));
-  assert.throws(() => setup({ ...first, cards: originals }));
+  assert.throws(() => setup({ ...first, cards: first.cards.slice(0, 10) }));
 });
 test('Реванш начинается после двух подтверждений и сохраняет составы обеих колод', () => {
   const d = create();
@@ -90,7 +92,7 @@ test('Реванш начинается после двух подтвержде
     d.move(1 - side, 'next');
   }
   assert.equal(d.current.phase, 'deal');
-  assert.deepEqual(d.current.game.deckSizes, [12, 16]);
+  assert.deepEqual(d.current.game.deckSizes, [26, 26]);
   assert.deepEqual(d.current.game.wins, [0, 0]);
 });
 test('Подмена и повторы зашифрованных сообщений отклоняются', async () => {
@@ -184,13 +186,21 @@ test(
     guest.act({ type: 'done' });
     await until(() => views[1]?.phase === 'play');
     assert.equal(views[1].game.swaps[1], 1);
+    if (views[0].game.turn === 1) {
+      guest.act({
+        type: 'play',
+        id: views[1].game.hands[1].find((i) => views[1].game.cards[i].a !== 11),
+      });
+      await until(() => views[0].game.turn === 0);
+    }
+    const before = views[0].game.log.length;
     host.act({ type: 'pass' });
     await until(() => views[1].game.turn === 1);
-    const id = views[1].game.hands[1][0];
+    const id = views[1].game.hands[1].find((i) => views[1].game.cards[i].a !== 11);
     assert.ok(guest.act({ type: 'play', side: 0, id }));
     assert.equal(guest.act({ type: 'pass' }), false);
-    await until(() => views[1].game.log.length === 2);
-    assert.equal(views[0].game.hands[1].length, 9);
+    await until(() => views[1].game.log.length === before + 2);
+    assert.equal(views[0].game.hands[1].length, 9 - before);
     assert.equal(views[1].game.log[0][1], 'Вы');
     assert.deepEqual(views[1].game.scores, views[0].game.scores);
     host.close();

@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { originals, forecasts, leaders } from '../src/game/catalog.js';
-import { validate, completeCollection } from '../src/game/collection.js';
+import { starter } from '../src/game/roster.js';
+import { validate } from '../src/game/collection.js';
 import {
   createMatch,
   reduceMatch,
@@ -31,7 +32,7 @@ test('У каждого игрока своя рука. Неверный ход 
   assert.equal(next.turn, 1);
   assert.equal(next.hands[0].length, 9);
   assert.equal(next.hands[1].length, 10);
-  assert.equal(next.scores[0].sum, 4);
+  assert.equal(next.scores[0].sum, 6);
 });
 test('Сказитель даёт 11 карт, остаток колоды ограничивает замены', () => {
   const game = deal(4, cards.slice(0, 12));
@@ -47,12 +48,12 @@ test('Мороз действует на обе стороны, ясное не�
   const game = play(play(play(deal(), 5), 5), 0);
   assert.deepEqual(
     game.scores.map((s) => s.sum),
-    [1, 1],
+    [3, 1],
   );
   const clear = play(game, 3);
   assert.deepEqual(
     clear.scores.map((s) => s.sum),
-    [4, 4],
+    [6, 4],
   );
   assert.deepEqual(clear.grave, [[0], [3]]);
   assert.equal(game.climate.size, 1);
@@ -70,13 +71,11 @@ test('Усиление лидера работает один раунд, пов
   assert.deepEqual(game.boost, [-1, -1]);
   assert.equal(game.scores[0].sum, 0);
 });
-test('Провидица может снимать только активную погоду', () => {
-  const game = deal(1);
-  assert.equal(leaderAvailable(game, 0), false);
-  const wet = play(play(game, 1), 2);
-  const clear = reduceMatch(wet, { side: 0, type: 'leader' });
-  assert.equal(clear.climate.size, 0);
-  assert.deepEqual(clear.grave, [[1], [2]]);
+test('Усиление ограничено шестью очками', () => {
+  const g = deal();
+  const field = [[5, 8, 11, 12], []];
+  const base = evaluate(g, field)[0].sum;
+  assert.equal(evaluate({ ...g, boost: [0, -1] }, field)[0].sum, base + 6);
 });
 test('Погода, поддержка, иммунитет и усиление применяются по порядку', () => {
   const game = deal();
@@ -85,9 +84,9 @@ test('Погода, поддержка, иммунитет и усиление �
   assert.deepEqual(evaluate(game, field)[0].values, { 9: 3, 14: 10 });
   assert.deepEqual(evaluate({ ...game, boost: [1, -1] }, field, new Set([1]))[0].values, {
     9: 0,
-    14: 6,
+    14: 3,
   });
-  assert.equal(evaluate(game, [[4, 5, 6], []])[0].bonus, 4);
+  assert.equal(evaluate(game, [[4, 5, 6], []])[0].bonus, 6);
   assert.equal(evaluate({ ...game, round: 2 }, [[8], []])[0].sum, 8);
 });
 test('Две ничьи завершают партию, дополнительный раунд недоступен', () => {
@@ -110,9 +109,9 @@ test('Правила размещения одинаковы для мыши и 
   assert.ok(acceptsCard(cards[0], 1, 0, 0));
   assert.ok(!acceptsCard(cards[0], 1, 2, 0));
 });
-test('Старый формат колоды поддерживается, дубли погоды отклоняются', () => {
-  const restored = completeCollection(validate(originals), true);
-  assert.equal(restored.length, originals.length + 4);
-  assert.equal(restored[0].reserve, false);
-  assert.throws(() => validate([...cards, cards[0]]));
+test('Контроль размера колоды и повторов', () => {
+  const deck = starter(0);
+  assert.throws(() => validate([...deck, deck[0]], 0));
+  assert.throws(() => validate(deck.slice(0, 20), 0));
+  assert.equal(validate(deck, 0).length, 26);
 });

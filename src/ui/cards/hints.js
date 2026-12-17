@@ -1,5 +1,5 @@
 import { $, esc } from '../../browser/dom.js';
-import { isWeather, describe, rows } from '../../game/catalog.js';
+import { isSpecial, describe, rows } from '../../game/catalog.js';
 import { skillIcon } from './presentation.js';
 
 function hideHint() {
@@ -19,7 +19,7 @@ function showHint(btn, c) {
     '<strong>' +
     esc(c.name) +
     '</strong> · ' +
-    (isWeather(c) ? 'Погода' : rows[c.r]) +
+    (isSpecial(c) ? 'Особая карта' : rows[c.r]) +
     '<b>' +
     skillIcon(c) +
     esc(c.title) +
