@@ -1,6 +1,6 @@
 import { memo } from 'react';
 
-import { isSpecial } from '../../game/catalog.js';
+import { isHero, isSpecial } from '../../game/catalog.js';
 import { pic, icons, skillIcons } from './presentation.js';
 
 function Icon({ id }) {
@@ -12,8 +12,10 @@ function Icon({ id }) {
 }
 const Face = memo(function CardFace({ card: c }) {
   const special = isSpecial(c);
+  const kind = special ? ' forecast' : isHero(c) ? ' hero' : '';
+  const tint = c.weather != null ? ' w' + c.weather : '';
   return (
-    <div className={'fullcard' + (special ? ' forecast' : '') + (c.weather != null ? ' w' + c.weather : '')}>
+    <div className={'fullcard' + kind + tint}>
       <div className="picture" style={{ backgroundImage: pic(c) }}>
         <div className="seal">
           {!special && <b>{c.n}</b>}

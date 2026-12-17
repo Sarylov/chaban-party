@@ -5,7 +5,7 @@ import { $ } from '../browser/dom.js';
 import { popup } from './dialogs/modal.js';
 import { Icon } from './cards/Card.jsx';
 import { factions, sideFaction } from '../game/factions.js';
-import { rows, isSpecial, forecasts } from '../game/catalog.js';
+import { rows, isHero, isSpecial, forecasts } from '../game/catalog.js';
 import { icons, skillIcons, pic, portrait } from './cards/presentation.js';
 import { hideHint, showHint } from './cards/hints.js';
 import { tone } from '../browser/sound.js';
@@ -86,7 +86,7 @@ const MiniCard = memo(function MiniCard({ id, card: c, chosen, side = -1, value,
   const hand = side === -1,
     n = value ?? c.n,
     weather = isSpecial(c);
-  const kind = hand ? 'handcard' + (chosen ? ' chosen' : '') : 'unit';
+  const kind = (hand ? 'handcard' + (chosen ? ' chosen' : '') : 'unit') + (isHero(c) ? ' hero' : '');
   function press(e) {
     e.stopPropagation();
     if (!hand)
@@ -131,7 +131,9 @@ const MiniCard = memo(function MiniCard({ id, card: c, chosen, side = -1, value,
         </b>
       ) : (
         <>
-          <b className={'power ' + (n > c.n ? 'green' : n < c.n ? 'red' : '')}>{n}</b>
+          <b className={'power ' + (n > c.n ? 'green' : n < c.n ? 'red' : '')}>
+            {isHero(c) ? <strong>{n}</strong> : n}
+          </b>
           <i>
             <Icon id={icons[c.r]} />
           </i>

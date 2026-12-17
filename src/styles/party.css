@@ -245,8 +245,7 @@
       transform 0.2s var(--ease),
       opacity 0.16s;
   }
-  #settingsBtn svg,
-  .tile [data-edit] svg {
+  #settingsBtn svg {
     transition: transform 0.28s var(--ease);
   }
   #settingsBtn[aria-expanded='true'] svg {
@@ -255,9 +254,6 @@
   @media (hover: hover) {
     body:not(.dragging) .tile:hover .fullcard {
       transform: translateY(-3px);
-    }
-    .tile [data-edit]:hover svg {
-      transform: rotate(-10deg);
     }
     #boss:hover .leaderArt,
     .station .leader:hover {

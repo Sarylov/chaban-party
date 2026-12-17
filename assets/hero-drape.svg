@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 160 160">
+<defs>
+<linearGradient id="silk" x1="0" x2=".42" y1="0" y2="1">
+<stop stop-color="#4f2308"/>
+<stop offset=".045" stop-color="#cf852b"/>
+<stop offset=".09" stop-color="#ffdc7f"/>
+<stop offset=".14" stop-color="#ad5a12"/>
+<stop offset=".23" stop-color="#8f4309"/>
+<stop offset=".4" stop-color="#efac49"/>
+<stop offset=".5" stop-color="#bd6819"/>
+<stop offset=".74" stop-color="#773109"/>
+<stop offset="1" stop-color="#e69536"/>
+</linearGradient>
+<linearGradient id="crease" x1=".2" y1=".1" x2=".55" y2=".88">
+<stop stop-color="#763209"/>
+<stop offset=".23" stop-color="#ffc262"/>
+<stop offset=".45" stop-color="#ac5610"/>
+<stop offset=".78" stop-color="#733106"/>
+<stop offset="1" stop-color="#c47821"/>
+</linearGradient>
+<pattern id="weave" width="4" height="4" patternUnits="userSpaceOnUse">
+<path d="M0 0L4 4M0 4L4 0" fill="none" stroke="#ffe8a6" stroke-opacity=".25" stroke-width=".7"/>
+</pattern>
+<g id="fold">
+<path d="M1 0H155L148 9Q131 11 120 22Q105 37 84 39L73 50 14 48Z" fill="url(#silk)" stroke="#4b2108" stroke-width="1.6"/>
+<path d="M147 8C115 12 124 29 82 37L62 31C98 28 101 3 147 8" fill="url(#crease)"/>
+<path d="M143 8C117 8 108 27 89 29Q111 29 127 17L120 24Q107 37 83 39" fill="#6a2705" opacity=".65"/>
+<path d="M145 8C109 10 119 28 78 35M127 12Q118 30 88 36" stroke="#fdc467" stroke-width=".85" fill="none"/>
+<path d="M120 4Q109 8 96 24Q83 41 59 40L14 12 3 3Z" fill="url(#silk)" stroke="#6b300b"/>
+<path d="M115 6C102 11 101 33 65 37" stroke="#ffdc79" stroke-width="1.3" fill="none"/>
+<path d="M71 28Q93 20 100 8L96 8Q88 19 71 28" fill="#8e400b"/>
+<path d="M77 22Q83 18 89 8L94 8Q89 16 77 22" fill="#ffe397" opacity=".7"/>
+<path d="M6 4H151L146 9Q131 11 121 22Q110 33 84 39L73 50 14 48Z" fill="url(#weave)"/>
+<path d="M2 5H151L148 8H2Z" fill="#edb34d" stroke="#723509" stroke-width="1"/>
+<path d="M5 6H149" stroke="#fff1a7" stroke-width="1" stroke-dasharray="2 2"/>
+</g>
+</defs>
+<use href="#fold" transform="matrix(0 1 1 0 0 0)"/>
+<use href="#fold"/>
+<path d="M8 8H63Q34 34 8 63Z" fill="url(#silk)"/>
+<path d="M8 8L47 16 16 47Z" fill="#ffc76c" opacity=".48"/>
+<path d="M9 10L32 35 42 17Z" fill="#6c2d06" opacity=".72"/>
+</svg>

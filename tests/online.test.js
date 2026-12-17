@@ -95,6 +95,15 @@ test('Реванш начинается после двух подтвержде
   assert.deepEqual(d.current.game.deckSizes, [26, 26]);
   assert.deepEqual(d.current.game.wins, [0, 0]);
 });
+test('Игрок выбирает ключи, данные карт берутся только из каталога', () => {
+  const keys = second.cards.map(({ key }) => ({ key }));
+  assert.deepEqual(setup({ ...second, cards: keys }), second);
+  Object.assign(keys[4], { name: 'Подмена', q: 'Текст', i: 33, photo: 'x', n: 99, a: 16 });
+  assert.deepEqual(setup({ ...second, cards: keys }), second);
+  keys[4].key = 'unknown';
+  assert.throws(() => setup({ ...second, cards: keys }));
+});
+
 test('Подмена и повторы зашифрованных сообщений отклоняются', async () => {
   const h = await identity(),
     g = await identity();
@@ -108,7 +117,7 @@ test('Подмена и повторы зашифрованных сообщен
 });
 
 test(
-  'Комната передаёт большую колоду, повторяет потерянный пакет и исключает третьего игрока',
+  'Комната передаёт состав колоды, повторяет потерянный пакет и исключает третьего игрока',
   { timeout: 14000 },
   async (t) => {
     const inboxes = new Map();
@@ -120,7 +129,7 @@ test(
       return {
         send(to, wire) {
           assert.ok(wire.length < 32000);
-          if (!dropped && wire.length > 10000) {
+          if (!dropped && wire.length > 500) {
             dropped = true;
             return;
           }
@@ -171,11 +180,11 @@ test(
     await until(() => statuses[0]?.type === 'invite');
     const key = statuses[0].data;
     const guestDeck = structuredClone(second);
-    guestDeck.cards[4].photo = 'data:image/jpeg;base64,' + 'a'.repeat(65000);
+    guestDeck.cards[4].name = 'Подмена';
     const guest = connect(1, key, guestDeck);
     await until(() => statuses[0]?.type === 'ready');
     assert.ok(dropped);
-    assert.deepEqual(statuses[0].data, guestDeck);
+    assert.deepEqual(statuses[0].data, second);
     connect(2, key, second);
     await until(() => errors[2]);
     assert.match(errors[2], /два игрока/);

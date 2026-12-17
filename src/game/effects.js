@@ -1,4 +1,4 @@
-import { isSpecial, isWeather } from './catalog.js';
+import { isHero, isSpecial, isWeather } from './catalog.js';
 
 export function owner(game, id) {
   return game.cards.length === game.deckSizes[0] ? null : Number(id >= game.deckSizes[0]);
@@ -29,7 +29,7 @@ function strike(game, side, row, min) {
   const ids = game.field[side];
   const id = strongest(ids, (i) => {
     const c = game.cards[i];
-    return c.a === 16 || (row !== undefined && c.r !== row)
+    return isHero(c) || (row !== undefined && c.r !== row)
       ? -Infinity
       : game.scores[side].values[i];
   });
@@ -80,7 +80,7 @@ export function place(game, side, id) {
     const grave = game.grave[side];
     const revived = strongest(grave, (i) => {
       const card = game.cards[i];
-      return isSpecial(card) || [11, 12, 16].includes(card.a) ? -Infinity : card.n;
+      return isSpecial(card) || isHero(card) || [11, 12].includes(card.a) ? -Infinity : card.n;
     });
     if (revived !== undefined) game.field[side].push(...grave.splice(grave.indexOf(revived), 1));
   }

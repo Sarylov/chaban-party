@@ -79,6 +79,7 @@ const read = (f) => fs.readFileSync(f, 'utf8'),
     licenses += '\n' + file + '\n' + read('node_modules/' + file);
   const css = require('esbuild').buildSync({
     entryPoints: ['src/styles/index.css'],
+    loader: { '.svg': 'dataurl' },
     bundle: true,
     minify: true,
     write: false,

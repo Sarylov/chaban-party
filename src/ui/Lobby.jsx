@@ -5,7 +5,6 @@ import { deckIssue } from '../game/roster.js';
 import { isSpecial, rows, describe } from '../game/catalog.js';
 import { icons, portrait } from './cards/presentation.js';
 import { popup } from './dialogs/modal.js';
-import { editor } from './dialogs/editor.js';
 import { showDeckGuide } from './dialogs/help.js';
 
 function CardPool({ reserve, items, moveCard }) {
@@ -42,22 +41,12 @@ function CardPool({ reserve, items, moveCard }) {
                 <button
                   className="exclusive"
                   aria-label={'Способность · ' + c.name}
-                  title={c.title + ' · ' + c.description}
+                  title={factions[c.faction].name + ' · ' + c.title + ' · ' + c.description}
                   onClick={() =>
                     popup(factions[c.faction].name, '<div class="single">' + portrait(c) + '</div>')
                   }
                 >
                   <Crest faction={c.faction} />
-                </button>
-              )}
-              {!weather && (
-                <button
-                  data-edit={i}
-                  title="Изменить карту"
-                  aria-label={'Изменить карту ' + c.name}
-                  onClick={() => editor(c.index)}
-                >
-                  <Icon id="quill" />
                 </button>
               )}
             </div>

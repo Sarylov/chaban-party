@@ -881,21 +881,6 @@ p {
   aspect-ratio: 0.6;
   margin: auto;
 }
-.editor {
-  display: grid;
-  grid-template-columns: 1fr 1.23fr;
-  gap: 28px;
-}
-.editor .tools button {
-  padding: 6px 12px;
-  font-size: 16px;
-}
-.editor label {
-  display: block;
-  font: 700 17px var(--ui);
-  color: #eac383;
-  flex: 1;
-}
 .pair {
   gap: 15px;
 }
@@ -1332,13 +1317,6 @@ small {
   .tools button {
     font-size: 15px;
     padding: 6px 12px;
-  }
-  .editor {
-    grid-template-columns: 1fr;
-    gap: 5px;
-  }
-  .editor .single {
-    width: min(52vw, 210px);
   }
   .carousel {
     gap: 5px;

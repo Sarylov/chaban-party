@@ -32,6 +32,33 @@ async function lobbyLayout(p) {
   }
   console.log('lobby buttons OK');
 }
+async function heroes(p) {
+  const assert = require('node:assert/strict');
+  await p.click('#clan');
+  await p.click('[data-faction="1"]');
+  await p.waitForSelector('#lobby[data-f="1"]');
+  const sun = p.locator('#activeDeck .hero .seal b');
+  assert.equal(await sun.innerText(), '10');
+  assert.match(await sun.evaluate((el) => getComputedStyle(el).backgroundImage), /image\/svg/);
+  await p.click('#activeDeck [data-weather="0"]');
+  await p.evaluate(() => (Math.random = () => 0.99999));
+  await p.click('#go');
+  await p.waitForSelector('.carrow.ready');
+  await p.keyboard.press('Escape');
+  await p.waitForSelector('.handcard.hero');
+  for (const width of [390, 1399]) {
+    await p.setViewportSize({ width, height: 844 });
+    const dimensions = await p.evaluate(() =>
+      ['.handcard.hero', '.handcard:not(.hero):not(.weatherCard)'].map((selector) => {
+        const card = document.querySelector(selector);
+        const b = card.querySelector('.power');
+        return [b.offsetLeft, b.offsetTop, b.offsetWidth, b.offsetHeight];
+      }),
+    );
+    assert.deepEqual(dimensions[0], dimensions[1]);
+  }
+  console.log('hero layout OK');
+}
 async function factions(p) {
   const assert = require('node:assert/strict');
   const choose = async (id) => {
@@ -175,17 +202,17 @@ async function game(p) {
     assert(!(await count('.handcard')), 'unmount');
   }
   await p.setViewportSize({ width: 615, height: 1261 });
-  await click('#bank [data-edit]');
-  await p.fill('#nickname', 'Тест');
-  await p.waitForFunction(
-    () => document.querySelector('#preview .quote b')?.textContent === 'Тест',
-  );
-  await click('#browseLibrary');
-  await click('#close');
+  assert(!(await count('[data-edit], input[type=file]')), 'catalog is read-only');
+  await p.evaluate(() => {
+    const looks = [{ key: 'friend-0', name: 'Подмена', q: 'Текст', i: 1, photo: '' }];
+    localStorage.setItem('party-looks-v3', JSON.stringify(looks));
+  });
   await click('#activeDeck [data-weather="0"]');
   await pause(320);
   await p.reload();
   assert((await count('#bank [data-weather="0"]')) === 1, 'deck persisted');
+  assert(await count('#activeDeck [aria-label^="Макс "]'), 'legacy edits ignored');
+  assert(!(await count('[data-edit], input[type=file]')), 'editor absent after reload');
   await click('#bank [data-weather="0"]');
   await click('#clan');
   await click('[data-faction="1"]');
@@ -221,7 +248,7 @@ async function game(p) {
   await click('#rules');
   await click('#close');
   await exit();
-  console.log('deck/editor/leader/swap/settings OK');
+  console.log('deck/catalog/leader/swap/settings OK');
   await click('#clan');
   await click('[data-faction="0"]');
   await click('#boss');
@@ -278,7 +305,7 @@ async function game(p) {
 (async () => {
   const browser = await chromium.launch({ channel: 'chrome', headless: true });
   try {
-    for (const scenario of [lobbyLayout, factions, gestures, game]) {
+    for (const scenario of [lobbyLayout, heroes, factions, gestures, game]) {
       const p = await browser.newPage({ viewport: { width: 615, height: 1261 } });
       p.setDefaultTimeout(5000);
       const errors = [];

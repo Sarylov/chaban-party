@@ -62,7 +62,6 @@ const originals = [
   key: 'friend-' + i,
   reserve: i >= 12,
   title: powers[a][0],
-  photo: '',
 }));
 
 const forecasts = [
@@ -137,5 +136,6 @@ const leaders = [
 export function allowedLeader(index, faction) {
   return Number.isInteger(index) && leaders[index]?.faction === faction && !!leaders[index];
 }
+export const isHero = (card) => card.a === 16;
 const isSpecial = (card) => isWeather(card) || !!card?.spell;
 export { rows, powers, originals, forecasts, isWeather, isSpecial, describe, leaders };

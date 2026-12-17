@@ -46,7 +46,6 @@ function unit([name, r, n, effect, target], slot, faction) {
     i,
     title,
     description: rule,
-    photo: '',
     q: title,
     reserve: false,
   };

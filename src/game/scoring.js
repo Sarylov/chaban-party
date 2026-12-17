@@ -1,4 +1,4 @@
-import { rows } from './catalog.js';
+import { isHero, rows } from './catalog.js';
 
 import { factions, sideFaction } from './factions.js';
 
@@ -53,7 +53,7 @@ export function evaluate(state, field = state.field, weather = state.climate) {
         const changed = original.form && (ids.length > 1 || effects[side].elixir);
         const card = changed ? original.form : original;
         if (changed) forms[id] = card;
-        if (card.a === 16) return sum + (values[id] = card.n);
+        if (isHero(card)) return sum + (values[id] = card.n);
         count++;
         const base = weather.has(row) ? 1 : card.n;
         const personal =

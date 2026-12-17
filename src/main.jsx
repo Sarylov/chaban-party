@@ -142,7 +142,7 @@ function renderLobby() {
         boss={leaders[preferences.leaderIndex]}
         moveCard={moveCard}
         reset={() => {
-          if (confirm('Вернуть готовую сборку этого лидера? Ваши фото и подписи сохранятся.')) {
+          if (confirm('Вернуть готовую сборку этого лидера?')) {
             resetDeck();
             renderLobby();
           }

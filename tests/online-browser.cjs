@@ -31,9 +31,7 @@ async function run(browser, url) {
   await guest.click('#boss');
   await guest.click('[data-captain="4"]');
   await guest.click('#bank [data-toggle]');
-  await guest.click('#activeDeck [data-edit="4"]');
-  await guest.fill('#nickname', 'Гость турнира');
-  await guest.click('#save');
+  assert.equal(await guest.locator('[data-edit]').count(), 0);
   await guest.click('#go');
   await guest.click('#joinRoom');
   await host.waitForSelector('#startRoom');
@@ -42,7 +40,6 @@ async function run(browser, url) {
   for (const page of [host, guest]) await page.waitForSelector('.carrow.ready');
   assert.equal(await host.locator('.handcard').count(), 10);
   assert.equal(await guest.locator('.handcard').count(), 11);
-  assert.equal(await host.locator('.handcard[aria-label^="Гость турнира"]').count(), 0);
   await guest.click('#choose');
   await guest.waitForFunction(() => document.querySelector('.titlebar')?.innerText.includes('1'));
   await guest.click('#done');
@@ -52,9 +49,9 @@ async function run(browser, url) {
   await host.click('.team0 .lane.target', { position: { x: 12, y: 12 } });
   await guest.waitForSelector('#pass:enabled');
   assert.equal(await guest.locator('.lane.frost').count(), 2);
-  await guest.click('.handcard[aria-label^="Гость турнира"]');
+  await guest.click('.handcard[aria-label^="Макс"]');
   await guest.click('.team1 .lane.target', { position: { x: 12, y: 12 } });
-  await host.waitForSelector('.team1 .unit[aria-label^="Гость турнира"]');
+  await host.waitForSelector('.team1 .unit[aria-label^="Макс"]');
   await guest.waitForSelector('.team1 .unit');
   assert.equal(
     await guest.innerText('.station.bottom .total'),
@@ -89,7 +86,7 @@ async function run(browser, url) {
   assert.equal(await host.locator('#activeDeck [data-toggle]').count(), 26);
   assert.deepEqual(errors, []);
   console.log(
-    'Online OK: individual decks, names, leaders, swaps, weather, turns, results, rematch, exit',
+    'Online OK: individual decks, leaders, swaps, weather, turns, results, rematch, exit',
   );
 }
 

@@ -1,0 +1,106 @@
+.hero {
+  --drape: url('../../assets/hero-drape.svg');
+  --sun: url('../../assets/hero-sun.svg');
+  --rim: 3px;
+}
+
+.hero::after,
+.hero.fullcard::before,
+.hero .picture::before,
+.hero .art::before,
+.hero.small::before {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+}
+
+.hero::after {
+  inset: 0;
+  border-radius: inherit;
+  padding: var(--rim);
+  background: linear-gradient(130deg, #a76620, #ffdd87 14%, #fff5b9 22%, #bb7722 41%, #ffe297 61%, #ac671b 83%, #ffe596);
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  z-index: 4;
+}
+
+.hero.fullcard::before {
+  inset: 5px;
+  border-radius: calc(10% - 5px) / calc(5.36% - 5px);
+  border: 1px solid #d5a353bb;
+  box-shadow: 0 0 0 3px #301c0e8c;
+  z-index: 3;
+}
+
+.hero .picture::before,
+.hero .art::before,
+.hero.small::before {
+  inset: 0 auto auto 0;
+  width: 58%;
+  aspect-ratio: 1;
+  background: var(--drape) center/contain no-repeat;
+  filter: drop-shadow(1px 2px 2px #1c0906c9);
+  z-index: 1;
+}
+
+.hero .seal {
+  left: 11.5%;
+  background: none;
+  border-color: transparent;
+  box-shadow: none;
+  clip-path: none;
+}
+.hero .seal span {
+  display: none;
+}
+.hero .seal b,
+.portrait.hero .power {
+  width: 34cqw;
+  height: 34cqw;
+  top: 3.1cqw;
+  padding-right: 0.05em;
+  border: 0;
+  box-shadow: none;
+  background: var(--sun) center/100% no-repeat;
+  color: #fff0c3;
+  filter: drop-shadow(0 1px 2px #170e08);
+  font: 600 12.5cqw / 1 var(--ui);
+  letter-spacing: -0.05em;
+  text-shadow: 0 1px 2px #000;
+}
+.hero .seal i {
+  top: 42cqw;
+}
+.hero .seal em {
+  top: 70cqw;
+}
+.portrait.hero .power {
+  left: 3cqw;
+}
+.portrait.hero .ribbon {
+  left: 13cqw;
+  height: 54cqw;
+}
+
+/* На миниатюрах размер и положение силы остаются общими для всех отрядов. */
+.small.hero {
+  --rim: 2px;
+}
+.small.hero::before {
+  width: 64%;
+  border-top-left-radius: inherit;
+}
+.small.hero .power {
+  z-index: 5;
+  color: #ffda79;
+  background: radial-gradient(ellipse at 48% 28%, #211e1a, #090806 79%);
+  border-color: #dfa448;
+  box-shadow: inset 0 0 0 1px #70491e, 0 0 0 1px #281504, 0 1px 4px #000b;
+  font-weight: 700;
+  letter-spacing: -0.06em;
+}
+.small.hero .power strong {
+  font-size: 0.86em;
+  padding-right: 0.05em;
+  font-weight: inherit;
+}

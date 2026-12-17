@@ -240,23 +240,6 @@
   font-size: min(11cqw, 10cqh);
   line-height: 1;
 }
-.tile [data-edit] {
-  position: absolute;
-  right: 3.5%;
-  top: 2%;
-  border: 1px solid #e7cfa88c;
-  width: 1.85em;
-  height: 1.85em;
-  background: #100b07ad;
-  border-radius: 50%;
-  opacity: 0.8;
-}
-.tile [data-edit] svg {
-  width: 1em;
-}
-.tile:hover [data-edit] {
-  opacity: 1;
-}
 .tile:hover .fullcard {
   box-shadow:
     0 0 0 2px #fcbf44,
@@ -709,9 +692,6 @@ dialog.viewer {
     gap: 10px;
     flex: 1;
   }
-  .tile [data-edit] {
-    font-size: 11px;
-  }
   .hint {
     font-size: 12px;
     min-height: 46px;
@@ -765,19 +745,6 @@ body:has(.viewer[open]) #hand .chosen {
   box-shadow: none;
   transform: none;
 }
-#preview.single {
-  aspect-ratio: 0.536;
-  width: min(100%, 255px);
-}
-#preview .fullcard {
-  box-shadow: 0 6px 24px #000b;
-}
-.editor #description {
-  font-size: 15px;
-  line-height: 1.2;
-  color: #dec59b;
-  padding-bottom: 10px;
-}
 @media (min-width: 901px) {
   #board .lane.frost .played {
     background: linear-gradient(180deg, #9acaf324, #c8e1ff18, #9acaf324);
@@ -821,9 +788,6 @@ body:has(.viewer[open]) #hand .chosen {
   }
   #lobby .hint {
     font-size: max(12px, 0.9em);
-  }
-  #lobby .tile button[data-edit] {
-    transition: opacity 0.15s;
   }
 }
 @media (max-width: 900px) {

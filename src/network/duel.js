@@ -13,9 +13,7 @@ function check(ok) {
 // По сети передаём только активные карты. Не записываем их в коллекцию другого игрока.
 export function setup({ cards, leader, faction }) {
   check(integer(faction, factions.length - 1) && allowedLeader(leader, faction));
-  const deck = validate(cards, faction);
-  check(deck.every((c) => !c.reserve));
-  return { cards: deck, leader, faction };
+  return { cards: validate(cards, faction), leader, faction };
 }
 function options(players) {
   return {

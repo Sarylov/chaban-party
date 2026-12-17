@@ -1,5 +1,5 @@
 import { esc } from '../../browser/dom.js';
-import { describe, isSpecial, rows } from '../../game/catalog.js';
+import { describe, isHero, isSpecial, rows } from '../../game/catalog.js';
 
 export const icons = ['swords', 'bow', 'tower'];
 export const skillIcons = [
@@ -30,14 +30,14 @@ export const skillIcon = (card) => icon(isSpecial(card) ? card.symbol : skillIco
 
 export function pic(card) {
   if (isSpecial(card)) return `var(--weather${card.art ?? card.weather})`;
-  return card.photo ? `url(${card.photo})` : `var(--p${card.i})`;
+  return `var(--p${card.i})`;
 }
 
-// Разметка для галереи и отбоя. Данные пользовательских карт проходят через esc.
+// Разметка для отбоя и просмотра карты.
 export function galleryCard(card, id) {
   const { name, r: row, n: power, title } = card;
   const weather = isSpecial(card);
-  const kind = weather ? `weatherCard w${card.weather}` : `r${row}`;
+  const kind = weather ? `weatherCard w${card.weather}` : `r${row}${isHero(card) ? ' hero' : ''}`;
   const hint = weather ? card.description : `${rows[row]} · ${title}`;
   const label = weather ? `${name} · Особая карта` : `${name} ${power} ${hint}`;
   const badge = weather
@@ -53,7 +53,7 @@ export function galleryCard(card, id) {
 export function portrait(card) {
   const { name, r: row, n: power, title, q: quote } = card;
   const weather = isSpecial(card);
-  const kind = weather ? `forecast w${card.weather}` : `r${row}`;
+  const kind = weather ? `forecast w${card.weather}` : `r${row}${isHero(card) ? ' hero' : ''}`;
   const rowIcon = weather ? '' : icon(icons[row]);
   const badge = weather ? '' : `<b class="power">${power}</b><div class="ribbon">${rowIcon}</div>`;
   const caption = weather ? '' : `<span>${rowIcon}${rows[row]}</span>`;

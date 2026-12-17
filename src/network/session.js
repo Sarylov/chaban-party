@@ -9,6 +9,10 @@ export function startSession({ code, own, status, render, error, delay }, route)
     pending = false,
     ack = 0,
     finishDeal = false;
+  function sendDeck() {
+    const { leader, faction, cards } = own;
+    link.send({ type: 'deck', deck: { leader, faction, cards: cards.map(({ key }) => ({ key })) } });
+  }
   function sendAction(action) {
     pending = true;
     link.send({ type: 'action', id: ++ack, action });
@@ -49,7 +53,7 @@ export function startSession({ code, own, status, render, error, delay }, route)
       invite: (key) => status('invite', key),
       connected() {
         status('connected');
-        if (!host) link.send({ type: 'deck', deck: own });
+        if (!host) sendDeck();
       },
       message,
       delay,
@@ -60,7 +64,7 @@ export function startSession({ code, own, status, render, error, delay }, route)
   return {
     begin() {
       if (closed || !host || room || !players[1]) return;
-      link.send({ type: 'deck', deck: own });
+      sendDeck();
       publish(duel(players));
     },
     act(action) {
