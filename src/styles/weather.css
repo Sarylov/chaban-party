@@ -14,16 +14,8 @@
   --sky: #ffe1a3;
   --cloth: #a56023;
 }
-.forecast .seal b,
-.weatherBadge {
-  background: #121820e8;
-  color: var(--sky);
-  border: 1px solid var(--sky);
-  border-radius: 50%;
-}
-.forecast .seal b svg {
-  width: 19cqw;
-  height: 19cqw;
+.forecast .seal i {
+  top: min(4.5cqw, 4cqh);
 }
 .forecast .quote b {
   padding-left: 0;
@@ -35,6 +27,8 @@
   position: absolute;
   top: 3%;
   left: 4%;
+  color: var(--sky, #ffe1a3);
+  filter: drop-shadow(0 1px 2px #000) drop-shadow(0 0 1px #000);
   display: grid;
   place-items: center;
   width: 34cqw;

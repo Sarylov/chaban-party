@@ -2,6 +2,11 @@ const { chromium } = require('playwright-core');
 const { pathToFileURL } = require('node:url');
 const { resolve } = require('node:path');
 async function lobbyLayout(p) {
+  await p.waitForSelector('#lobby .forecast .seal i');
+  if (await p.locator('#lobby .forecast .seal b').count())
+    throw Error('Special cards should have no power badge');
+  if (!(await p.locator('#lobby .fullcard:not(.forecast) .seal b').count()))
+    throw Error('Missing unit power badges');
   for (const [width, height] of [
     [1399, 901],
     [901, 690],
