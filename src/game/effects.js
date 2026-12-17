@@ -1,91 +1,210 @@
-import { isHero, isSpecial, isWeather } from './catalog.js';
+import { isSpecial, isWeather } from './catalog.js';
+import { sideFaction } from './factions.js';
+import { evaluate, fieldCard } from './scoring.js';
 
-export function owner(game, id) {
-  return game.cards.length === game.deckSizes[0] ? null : Number(id >= game.deckSizes[0]);
+function remove(list, id) {
+  const i = list.indexOf(id);
+  if (i < 0) throw Error('Карта уже разыграна');
+  list.splice(i, 1);
+}
+function randomIndex(game, size) {
+  game.seed = (Math.imul(game.seed, 1664525) + 1013904223) >>> 0;
+  return Math.floor((game.seed / 4294967296) * size);
+}
+function pick(game, list) {
+  return list[randomIndex(game, list.length)];
 }
 
-function discard(game, side, id) {
-  game.grave[owner(game, id) ?? side].push(id);
+export function weatherMap(cards, fronts) {
+  const map = new Map();
+  for (const { id } of fronts) for (const r of cards[id].zones) map.set(r, id);
+  return map;
 }
-
-// Несколько фронтов могут накрыть один ряд. У каждой карты только одно место в отбое.
-export function clearWeather(game) {
-  for (const { owner, id } of new Set(game.climate.values())) game.grave[owner].push(id);
-  game.climate.clear();
-}
-function strongest(ids, value) {
-  let best,
-    top = -Infinity;
-  for (const id of ids) {
-    const score = value(id);
-    if (score > top) {
-      top = score;
-      best = id;
-    }
-  }
-  return best;
-}
-function strike(game, side, row, min) {
-  const ids = game.field[side];
-  const id = strongest(ids, (i) => {
-    const c = game.cards[i];
-    return isHero(c) || (row !== undefined && c.r !== row)
-      ? -Infinity
-      : game.scores[side].values[i];
+function clearWeather(g, cancel = undefined) {
+  g.fronts = g.fronts.filter(({ side, id }) => {
+    if (cancel !== undefined && g.cards[id].id !== cancel) return true;
+    g.grave[side].push(id);
+    return false;
   });
-  if (id === undefined || game.scores[side].values[id] < min) return;
-  ids.splice(ids.indexOf(id), 1);
-  discard(game, side, id);
+  g.climate = weatherMap(g.cards, g.fronts);
+}
+function forecast(g, s, id) {
+  const c = g.cards[id];
+  if (c.effect === 'CLEAR') {
+    clearWeather(g);
+    g.grave[s].push(id);
+    return;
+  }
+  if (c.cancels !== undefined) clearWeather(g, c.cancels);
+  g.fronts.push({ side: s, id });
+  g.climate = weatherMap(g.cards, g.fronts);
+}
+function detach(g, s, id) {
+  remove(g.field[s], id);
+  delete g.positions[id];
+  delete g.variants[id];
+}
+function leave(g, s, id) {
+  const card = fieldCard(g, id);
+  if (card.effect === 'REBIRTH') {
+    g.variants[id] = card.refs[0];
+    return;
+  }
+  detach(g, s, id);
+  g.grave[s].push(id);
 }
 
-export function resetTable(game) {
-  clearWeather(game);
-  game.field.forEach((ids, s) => ids.forEach((id) => discard(game, s, id)));
-  game.field = [[], []];
-  game.effects = [{}, {}];
-}
-
-export function place(game, side, id) {
-  const c = game.cards[id],
-    hand = game.hands[side],
-    pile = game.drawPiles[side];
-  hand.splice(hand.indexOf(id), 1);
-  if (isWeather(c)) {
-    if (c.weather === 3) clearWeather(game);
-    const front = { owner: side, id };
-    let placed = false;
-    for (const row of c.zones ?? [c.weather]) {
-      if (row === 3 || game.climate.has(row)) continue;
-      game.climate.set(row, front);
-      placed = true;
+export function resetTable(g) {
+  clearWeather(g);
+  for (const s of [0, 1]) {
+    const faction = sideFaction(g, s);
+    const eligible = g.field[s].filter((i) => !fieldCard(g, i).hero && !isSpecial(g.cards[i]));
+    const keep = faction === 3 && eligible.length ? pick(g, eligible) : null;
+    for (const id of [...g.field[s]]) if (id !== keep) leave(g, s, id);
+    g.growth[s] = [];
+  }
+  for (const s of [0, 1]) {
+    if (sideFaction(g, s) === 4 && g.round === 3) {
+      const grave = targets(g, s, 'MEDIC');
+      for (let i = 0; i < 2 && grave.length; i++) {
+        const id = pick(g, grave);
+        remove(grave, id);
+        remove(g.grave[s], id);
+        g.field[s].push(id);
+      }
     }
-    if (!placed) discard(game, side, id);
+  }
+}
+const strikes = {
+  SCORCH_MELEE: 0,
+  SCORCH_RANGED: 1,
+  SCORCH_SIEGE: 2,
+  CP_MELEE_SCORCH: 0,
+  EFFECT_RANGED_SCORCH: 1,
+};
+function scorch(g, s, row) {
+  const scores = evaluate(g);
+  if (row !== undefined && scores[1 - s].totals[row] < 10) return;
+  const candidates = [];
+  for (const side of row === undefined ? [0, 1] : [1 - s]) {
+    for (const id of g.field[side]) {
+      const c = fieldCard(g, id);
+      if (!c.hero && !isSpecial(c) && (row === undefined || c.r === row))
+        candidates.push({ side, id, value: scores[side].values[id] });
+    }
+  }
+  const max = Math.max(...candidates.map((c) => c.value));
+  for (const hit of candidates) if (hit.value === max) leave(g, hit.side, hit.id);
+}
+
+export function targets(g, s, effect) {
+  if (effect === 'MEDIC')
+    return g.grave[s].filter((i) => !isSpecial(g.cards[i]) && !g.cards[i].hero);
+  if (effect === 'UNSUMMON')
+    return g.field[s].filter((i) => !fieldCard(g, i).hero && !isSpecial(g.cards[i]));
+  if (
+    effect === 'CP_PICK_WEATHER_CARD' ||
+    effect === 'CP_PICK_RAIN_CARD' ||
+    effect === 'CP_PICK_FROST_CARD'
+  ) {
+    const need = { CP_PICK_FROST_CARD: 3, CP_PICK_RAIN_CARD: 5 }[effect];
+    return (g.availableWeather ?? g.drawPiles[s]).filter(
+      (i) => isWeather(g.cards[i]) && (need === undefined || g.cards[i].id === need),
+    );
+  }
+  return [];
+}
+function summon(g, s, c) {
+  for (const source of [g.hands[s], g.drawPiles[s]]) {
+    for (const id of [...source]) {
+      if (!source.includes(id) || !c.refs.includes(g.cards[id].id)) continue;
+      remove(source, id);
+      deploy(g, s, id);
+    }
+  }
+}
+function grow(g, s, row) {
+  for (const id of [...g.field[s]]) {
+    const c = fieldCard(g, id);
+    if (c.r !== row || c.effect !== 'MORPH') continue;
+    g.variants[id] = c.refs[0];
+    const form = fieldCard(g, id);
+    if (form.effect === 'SUMMON') summon(g, s, form);
+  }
+}
+
+function deploy(g, s, id, action = {}) {
+  const c = g.cards[id];
+  if (c.effect === 'SPY') {
+    g.field[1 - s].push(id);
+    g.hands[s].push(...g.drawPiles[s].splice(0, 1));
     return;
   }
-  if (c.spell) {
-    if (c.spell === 'burn') strike(game, 1 - side, undefined, 8);
-    else if (c.spell === 'ambush') strike(game, 1 - side, 1, 0);
-    else game.effects[side][c.spell] = true;
-    discard(game, side, id);
+  if (c.effect === 'SCORCH' || Object.hasOwn(strikes, c.effect)) scorch(g, s, strikes[c.effect]);
+  if (c.effect === 'AGILE') g.positions[id] = action.row ?? c.r;
+  g.field[s].push(id);
+  if (c.effect === 'SUMMON') summon(g, s, c);
+  if (
+    c.effect === 'MUSHROOM' ||
+    (c.effect === 'MORPH' &&
+      (g.growth[s].includes(c.r) ||
+        g.field[s].some((i) => g.cards[i].r === c.r && g.cards[i].effect === 'MUSHROOM')))
+  )
+    grow(g, s, c.r);
+  if (c.effect === 'MEDIC') {
+    const choices = targets(g, s, c.effect);
+    const revived = action.target ?? choices.sort((a, b) => g.cards[b].n - g.cards[a].n)[0];
+    if (revived === undefined) return;
+    remove(g.grave[s], revived);
+    deploy(g, s, revived, action.revive);
+  }
+}
+export function place(g, s, action) {
+  const { id, row, target } = action,
+    c = g.cards[id];
+  remove(g.hands[s], id);
+  if (isWeather(c)) return forecast(g, s, id);
+  if (!isSpecial(c)) return deploy(g, s, id, action);
+  if (c.effect === 'UNSUMMON') {
+    g.positions[id] = fieldCard(g, target).r;
+    detach(g, s, target);
+    g.hands[s].push(target);
+    g.field[s].push(id);
     return;
   }
-  if (c.a === 11) {
-    game.field[1 - side].push(id);
-    hand.push(...pile.splice(0, 2));
-    return;
+  if (c.effect === 'SCORCH') scorch(g, s);
+  if (c.effect === 'MUSHROOM') {
+    g.growth[s].push(row ?? 0);
+    grow(g, s, row ?? 0);
   }
-  if (c.a === 17) strike(game, 1 - side, c.r, 8);
-  game.field[side].push(id);
-  if (c.a === 12) {
-    const grave = game.grave[side];
-    const revived = strongest(grave, (i) => {
-      const card = game.cards[i];
-      return isSpecial(card) || isHero(card) || [11, 12].includes(card.a) ? -Infinity : card.n;
-    });
-    if (revived !== undefined) game.field[side].push(...grave.splice(grave.indexOf(revived), 1));
-  }
-  if (c.a === 13) {
-    const index = pile.findIndex((i) => game.cards[i].key === c.partner);
-    if (index >= 0) game.field[side].push(...pile.splice(index, 1));
+  g.grave[s].push(id);
+}
+export function command(g, s, action) {
+  const { effect } = g.captains[s];
+  if (effect === 'CP_CLEAR_WEATHER') clearWeather(g);
+  else if (Object.hasOwn(strikes, effect)) scorch(g, s, strikes[effect]);
+  else if (effect === 'CP_SIEGE_HORN' || effect === 'CP_MELEE_HORN')
+    grow(g, s, effect === 'CP_SIEGE_HORN' ? 2 : 0);
+  else if (effect === 'EFFECT_GRAVEYARD_SHUFFLE') {
+    for (const side of [0, 1]) {
+      const pile = g.drawPiles[side];
+      pile.push(...g.grave[side].splice(0));
+      for (let i = pile.length - 1; i > 0; i--) {
+        const j = randomIndex(g, i + 1);
+        [pile[i], pile[j]] = [pile[j], pile[i]];
+      }
+    }
+  } else if (effect === 'EFFECT_AGILE_REPOSITION') {
+    for (const id of g.field[s])
+      if (g.cards[id].effect === 'AGILE') {
+        const old = fieldCard(g, id).r,
+          before = evaluate(g)[s].values[id];
+        g.positions[id] = 1 - old;
+        if (evaluate(g)[s].values[id] <= before) g.positions[id] = old;
+      }
+  } else {
+    const id = action.target ?? targets(g, s, effect)[0];
+    remove(g.drawPiles[s], id);
+    forecast(g, s, id);
   }
 }

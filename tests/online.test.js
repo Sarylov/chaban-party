@@ -27,7 +27,7 @@ test('Две колоды с разными лидерами, независим
   assert.deepEqual(game.deckSizes, [26, 26]);
   assert.deepEqual(
     game.hands.map((h) => h.length),
-    [11, 10],
+    [10, 10],
   );
   assert.equal(game.cards[0].name, game.cards[26].name);
   assert.equal(d.move(1, 'play', 26).game, game);
@@ -38,26 +38,26 @@ test('Две колоды с разными лидерами, независим
   assert.deepEqual(d.current.ready, [false, false]);
   d.move(0, 'done');
   assert.deepEqual(d.current.ready, [true, false]);
-  assert.equal(d.current.game.hands[0][1], 11);
+  assert.equal(d.current.game.hands[0][1], 10);
   d.move(1, 'done');
   assert.equal(d.current.phase, 'play');
   const before = d.current;
   assert.equal(d.move(1, 'pass'), before);
   assert.equal(d.move(0, 'play', 28), before);
   assert.equal(d.move(0, 'swap', 2), before);
-  d.move(0, 'play', 2);
-  d.move(1, 'play', 28);
-  assert.deepEqual(d.current.game.field, [[2], [28]]);
-  assert.equal(d.move(0, 'leader').game.turn, 0);
-  d.move(0, 'pass');
+  d.move(0, 'play', 4);
+  d.move(1, 'play', 30);
+  assert.deepEqual(d.current.game.field, [[4], [30]]);
+  assert.equal(d.move(0, 'leader').game.turn, 1);
   d.move(1, 'leader');
+  d.move(0, 'pass');
   d.move(1, 'pass');
   assert.equal(d.current.phase, 'round');
   d.move(1, 'next');
   assert.equal(d.current.game.round, 1);
   d.move(0, 'next');
   assert.equal(d.current.game.round, 2);
-  assert.deepEqual(d.current.game.grave, [[2], [28]]);
+  assert.deepEqual(d.current.game.grave, [[4], [30]]);
 });
 test('Снимок скрывает руку ведущего и порядок колод. У гостя совпадают погода и очки', () => {
   const d = create();
@@ -110,7 +110,9 @@ test('Подмена и повторы зашифрованных сообщен
   const a = await h.channel(g.code, true),
     b = await g.channel(h.code, false);
   const wire = await a.seal({ type: 'pass' });
-  await assert.rejects(b.open(wire.slice(0, 20) + (wire[20] === 'a' ? 'b' : 'a') + wire.slice(21)));
+  await assert.rejects(
+    b.open(wire.slice(0, 20) + (wire[20] === 'a' ? 'b' : 'a') + wire.slice(21)),
+  );
   assert.deepEqual(await b.open(wire), { type: 'pass' });
   assert.equal(await b.open(wire), null);
   await assert.rejects(a.open(wire));
@@ -198,14 +200,18 @@ test(
     if (views[0].game.turn === 1) {
       guest.act({
         type: 'play',
-        id: views[1].game.hands[1].find((i) => views[1].game.cards[i].a !== 11),
+        id: views[1].game.hands[1].find(
+          (i) => !['SPY', 'SUMMON', 'UNSUMMON'].includes(views[1].game.cards[i].effect),
+        ),
       });
       await until(() => views[0].game.turn === 0);
     }
     const before = views[0].game.log.length;
     host.act({ type: 'pass' });
     await until(() => views[1].game.turn === 1);
-    const id = views[1].game.hands[1].find((i) => views[1].game.cards[i].a !== 11);
+    const id = views[1].game.hands[1].find(
+      (i) => !['SPY', 'SUMMON', 'UNSUMMON'].includes(views[1].game.cards[i].effect),
+    );
     assert.ok(guest.act({ type: 'play', side: 0, id }));
     assert.equal(guest.act({ type: 'pass' }), false);
     await until(() => views[1].game.log.length === before + 2);

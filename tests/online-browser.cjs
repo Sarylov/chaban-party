@@ -35,11 +35,11 @@ async function run(browser, url) {
   await guest.click('#go');
   await guest.click('#joinRoom');
   await host.waitForSelector('#startRoom');
-  assert.match(await host.innerText('.roomSeats'), /Ночной дозор.*Сказитель.*27/);
+  assert.match(await host.innerText('.roomSeats'), /Нильфгаард.*Ян Кальвейт.*27/);
   await host.click('#startRoom');
   for (const page of [host, guest]) await page.waitForSelector('.carrow.ready');
   assert.equal(await host.locator('.handcard').count(), 10);
-  assert.equal(await guest.locator('.handcard').count(), 11);
+  assert.equal(await guest.locator('.handcard').count(), 10);
   await guest.click('#choose');
   await guest.waitForFunction(() => document.querySelector('.titlebar')?.innerText.includes('1'));
   await guest.click('#done');
@@ -49,9 +49,9 @@ async function run(browser, url) {
   await host.click('.team0 .lane.target', { position: { x: 12, y: 12 } });
   await guest.waitForSelector('#pass:enabled');
   assert.equal(await guest.locator('.lane.frost').count(), 2);
-  await guest.click('.handcard[aria-label^="Макс"]');
+  await guest.click('.handcard[aria-label^="Геральт"]');
   await guest.click('.team1 .lane.target', { position: { x: 12, y: 12 } });
-  await host.waitForSelector('.team1 .unit[aria-label^="Макс"]');
+  await host.waitForSelector('.team1 .unit[aria-label^="Геральт"]');
   await guest.waitForSelector('.team1 .unit');
   assert.equal(
     await guest.innerText('.station.bottom .total'),

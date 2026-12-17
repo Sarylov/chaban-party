@@ -19,17 +19,11 @@ function Station({ side: s, info, match, actions }) {
     c = captains[s],
     remaining = 2 - wins[1 - s],
     count = hands[s].length;
-  const status = [
-    passed[s] ? 'Пас' : '',
-    info.bonus ? 'Бонус +' + info.bonus : '',
-    match.effects[s].elixir ? 'Эликсир' : '',
-  ]
-    .filter(Boolean)
-    .join(' · ');
+  const status = passed[s] ? 'Пас' : '';
   return (
     <div className={'station ' + position} role="group" aria-label={playerName(match, s)}>
       <button
-        className={'leader ' + position + (command[s] && !c.passive ? ' spent' : '')}
+        className={'leader ' + position + (command[s] ? ' spent' : '')}
         data-leader={s}
         onClick={() => commander(s)}
         title={
@@ -40,12 +34,12 @@ function Station({ side: s, info, match, actions }) {
           c.name +
           ' · ' +
           c.description +
-          (command[s] && !c.passive ? ' Уже применено.' : '')
+          (command[s] ? ' Уже применено.' : '')
         }
         aria-label={'Лидер · ' + playerName(match, s)}
       >
         <span style={{ backgroundImage: 'var(--p' + c.portrait + ')' }} />
-        <b>{c.passive ? <Icon id={factions[faction].icon} /> : command[s] ? '✓' : '♛'}</b>
+        <b>{command[s] ? '✓' : '♛'}</b>
       </button>
       <span className="playerName">{playerName(match, s)}</span>
       <strong
@@ -86,7 +80,8 @@ const MiniCard = memo(function MiniCard({ id, card: c, chosen, side = -1, value,
   const hand = side === -1,
     n = value ?? c.n,
     weather = isSpecial(c);
-  const kind = (hand ? 'handcard' + (chosen ? ' chosen' : '') : 'unit') + (isHero(c) ? ' hero' : '');
+  const kind =
+    (hand ? 'handcard' + (chosen ? ' chosen' : '') : 'unit') + (isHero(c) ? ' hero' : '');
   function press(e) {
     e.stopPropagation();
     if (!hand)
@@ -108,6 +103,7 @@ const MiniCard = memo(function MiniCard({ id, card: c, chosen, side = -1, value,
     <button
       className={'small ' + kind + (weather ? ' weatherCard w' + c.weather : ' r' + c.r)}
       data-id={id}
+      data-redux={c.id}
       data-side={side}
       data-weather={c.weather}
       onClick={press}
@@ -137,9 +133,11 @@ const MiniCard = memo(function MiniCard({ id, card: c, chosen, side = -1, value,
           <i>
             <Icon id={icons[c.r]} />
           </i>
-          <em className="ability" aria-hidden="true">
-            <Icon id={skillIcons[c.a]} />
-          </em>
+          {skillIcons[c.effect] && (
+            <em className="ability" title={c.title}>
+              <Icon id={skillIcons[c.effect]} />
+            </em>
+          )}
         </>
       )}
       <span>{c.name}</span>
@@ -147,11 +145,10 @@ const MiniCard = memo(function MiniCard({ id, card: c, chosen, side = -1, value,
   );
 });
 function Lane({ r, side: s, info, active, match, actions, selected }) {
-  const { cards, boost, climate, actor } = match;
+  const { cards, climate, actor } = match;
   const ok = active && acceptsCard(cards[selected], s, r, actor),
     frost = climate.has(r),
-    buff = boost[s] === r,
-    fort = match.effects[s].fort && r === 2;
+    buff = match.growth[s].includes(r);
   return (
     <div
       data-side={s}
@@ -161,17 +158,14 @@ function Lane({ r, side: s, info, active, match, actions, selected }) {
       }
       data-target={ok ? '1' : undefined}
       title={ok ? 'Сыграть выбранную карту' : undefined}
-      onClick={ok ? () => actions.play(selected) : undefined}
+      onClick={ok ? () => actions.play(selected, r) : undefined}
     >
-      <div className="laneName" title={rows[r] + (buff ? ' · Поддержка лидера' : '')}>
+      <div className="laneName" title={rows[r] + (buff ? ' · Процветание' : '')}>
         <Icon id={icons[r]} />
         <span>{rows[r]}</span>
-        {(buff || fort) && (
+        {buff && (
           <b className="multiplier">
-            +
-            {(buff
-              ? Math.min(3, info.groups[r].filter((id) => cards[id].a !== 16).length) * 2
-              : 0) + (fort && info.groups[r].some((id) => cards[id].a !== 16) ? 6 : 0)}
+            <Icon id="growth" />
           </b>
         )}
       </div>
@@ -211,17 +205,20 @@ export function Table({ match, selected, actions }) {
   const { scores, actor, local, turn, ended, cover, hands, cards, round } = match;
   const waiting = turn !== actor,
     active = !ended && !waiting && !cover && !match.pending;
-  const label = match.pending
-    ? 'Отправляем ход…'
-    : ended
-      ? 'Конец раунда'
-      : local
-        ? 'Ходит ' + playerName(match, turn).toLowerCase()
-        : waiting
-          ? match.online
-            ? 'Ход соперника'
-            : 'Ход трактирщика'
-          : 'Ваш ход';
+  const label =
+    match.chooser != null
+      ? 'Выбор первого хода'
+      : match.pending
+        ? 'Отправляем ход…'
+        : ended
+          ? 'Конец раунда'
+          : local
+            ? 'Ходит ' + playerName(match, turn).toLowerCase()
+            : waiting
+              ? match.online
+                ? 'Ход соперника'
+                : 'Ход трактирщика'
+              : 'Ваш ход';
   return (
     <>
       <Team

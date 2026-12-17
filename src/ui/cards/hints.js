@@ -24,7 +24,7 @@ function showHint(btn, c) {
     skillIcon(c) +
     esc(c.title) +
     '</b>' +
-    describe(c);
+    esc(describe(c));
   hint.hidden = false;
   const rect = btn.getBoundingClientRect(),
     left = rect.left + rect.width / 2 - hint.offsetWidth / 2;

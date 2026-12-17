@@ -30,15 +30,27 @@ async function lobbyLayout(p) {
     )
       throw Error(`Game mode buttons misaligned at ${width}px`);
   }
-  console.log('lobby buttons OK');
+  if (await p.locator('use[href="#cup"]').count()) throw Error('Obsolete ability icon');
+  for (const [id, icon] of [
+    [12, 'horn'],
+    [145, 'growth'],
+    [105, 'spy'],
+    [13, 'bond'],
+  ]) {
+    await p
+      .locator('[data-redux="' + id + '"] .seal use[href="#' + icon + '"]')
+      .first()
+      .waitFor({ state: 'attached' });
+  }
+  console.log('lobby buttons and skill icons OK');
 }
 async function heroes(p) {
   const assert = require('node:assert/strict');
   await p.click('#clan');
   await p.click('[data-faction="1"]');
   await p.waitForSelector('#lobby[data-f="1"]');
-  const sun = p.locator('#activeDeck .hero .seal b');
-  assert.equal(await sun.innerText(), '10');
+  const sun = p.locator('#activeDeck [aria-label^="Геральт"] .hero .seal b');
+  assert.equal(await sun.innerText(), '12');
   assert.match(await sun.evaluate((el) => getComputedStyle(el).backgroundImage), /image\/svg/);
   await p.click('#activeDeck [data-weather="0"]');
   await p.evaluate(() => (Math.random = () => 0.99999));
@@ -75,24 +87,24 @@ async function factions(p) {
   await p.click('#close');
   await p.click('#activeDeck [data-weather="0"]');
   await choose(1);
-  assert.equal(await p.locator('#activeDeck .exclusive').count(), 18);
-  assert.match(await p.innerText('#boss'), /Звездочёт/);
+  assert.equal(await p.locator('#activeDeck .exclusive').count(), 19);
+  assert.match(await p.innerText('#boss'), /Морвран Воорхис/);
   await p.click('#activeDeck .tile [data-toggle]');
   await p.click('#boss');
   assert.equal(await p.locator('[data-captain]').count(), 2);
   await p.click('[data-captain="4"]');
   await p.click('#activeDeck .tile [data-toggle]');
   await choose(3);
-  assert.match(await p.innerText('#boss'), /Атаман/);
+  assert.match(await p.innerText('#boss'), /Шепчущий холм/);
   await choose(4);
-  assert.match(await p.innerText('#boss'), /Капитан/);
+  assert.match(await p.innerText('#boss'), /Бран Тиршах/);
   await choose(2);
-  assert.match(await p.innerText('#boss'), /Хозяйка/);
+  assert.match(await p.innerText('#boss'), /Брувер Гоог/);
   await p.reload();
-  assert.equal(await p.locator('#activeDeck .exclusive').count(), 18);
-  await choose(1);
-  assert.match(await p.innerText('#boss'), /Сказитель/);
   assert.equal(await p.locator('#activeDeck .exclusive').count(), 17);
+  await choose(1);
+  assert.match(await p.innerText('#boss'), /Ян Кальвейт/);
+  assert.equal(await p.locator('#activeDeck .exclusive').count(), 18);
   assert.equal(await p.locator('#activeDeck [data-weather="0"]').count(), 1);
   await choose(0);
   assert.equal(await p.locator('#activeDeck [data-weather="0"]').count(), 0);
@@ -210,8 +222,8 @@ async function game(p) {
   await click('#activeDeck [data-weather="0"]');
   await pause(320);
   await p.reload();
-  assert((await count('#bank [data-weather="0"]')) === 1, 'deck persisted');
-  assert(await count('#activeDeck [aria-label^="Макс "]'), 'legacy edits ignored');
+  assert((await count('#bank [data-weather="0"]')) === 3, 'deck persisted');
+  assert(await count('#activeDeck [aria-label^="Геральт "]'), 'legacy edits ignored');
   assert(!(await count('[data-edit], input[type=file]')), 'editor absent after reload');
   await click('#bank [data-weather="0"]');
   await click('#clan');
@@ -220,7 +232,7 @@ async function game(p) {
   await click('[data-captain="4"]');
   await pause(200);
   await p.reload();
-  assert((await p.innerText('#boss')).includes('Сказитель'), 'leader persisted');
+  assert((await p.innerText('#boss')).includes('Ян Кальвейт'), 'leader persisted');
   await click('#go');
   await wait('.carrow.ready');
   await pause(290);
@@ -237,7 +249,7 @@ async function game(p) {
   assert(before !== (await p.getAttribute('.s0', 'data-card')), 'swap');
   await key('Enter');
   await wait('#pass');
-  assert((await count('.handcard')) === 11, '11 cards');
+  assert((await count('.handcard')) === 10, '10 cards');
   await click('#settingsBtn');
 
   assert((await count('#settingsMenu button')) === 3, 'menu');
@@ -274,18 +286,18 @@ async function game(p) {
     await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 10 });
     await p.mouse.up();
   }
-  await drag('.handcard[data-id="2"]', '.team0 .lane.r2');
+  await drag('.handcard[aria-label^="Трисс"]', '.team0 .lane.r1');
   await pause(280);
-  assert((await count('.team0 .lane.r2 .unit')) === 1, 'drag to field');
+  assert((await count('.team0 .lane.r1 .unit')) >= 1, 'drag to field');
   await wait('#pass:enabled');
-  await drag('.handcard[data-id="3"]', '.team0 .lane.r0');
+  await drag('.handcard[aria-label^="Геральт"]', '.team0 .lane.r0');
   await wait('.team0 .lane.frost .unit');
   await p.mouse.move(0, 0);
   await wait('#pass:enabled');
   await checkRowAlignment(p);
   await click('.station.bottom .leader');
   await click('#activateLeader');
-  await wait('.team0 .boost');
+  await wait('.team0 .leader.spent, .station.bottom .leader.spent');
   await wait('#pass:enabled');
   await click('#historyBtn');
   await click('#close');

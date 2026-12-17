@@ -15,24 +15,24 @@ const Face = memo(function CardFace({ card: c }) {
   const kind = special ? ' forecast' : isHero(c) ? ' hero' : '';
   const tint = c.weather != null ? ' w' + c.weather : '';
   return (
-    <div className={'fullcard' + kind + tint}>
+    <div data-redux={c.id} className={'fullcard' + kind + tint}>
       <div className="picture" style={{ backgroundImage: pic(c) }}>
         <div className="seal">
           {!special && <b>{c.n}</b>}
           <i>
             <Icon id={special ? c.symbol : icons[c.r]} />
           </i>
-          {!special && (
-            <em>
-              <Icon id={skillIcons[c.a]} />
+          {!special && skillIcons[c.effect] && (
+            <em title={c.title}>
+              <Icon id={skillIcons[c.effect]} />
             </em>
           )}
           <span>✦</span>
         </div>
       </div>
-      <div className="quote">
+      <div className={'quote' + (c.q.length + c.name.length > 88 ? ' longCopy' : '')}>
         <b>{c.name}</b>
-        <span>{special || c.slot !== undefined ? c.q : '«' + c.q + '»'}</span>
+        <span>{c.q}</span>
       </div>
     </div>
   );

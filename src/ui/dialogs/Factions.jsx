@@ -44,7 +44,7 @@ export function chooseFaction(chosen, select) {
             <span className="clanCards">
               {specials[f].slice(0, 3).map((c) => (
                 <span
-                  key={c.i}
+                  key={c.key}
                   style={{ backgroundImage: 'var(--p' + c.i + ')' }}
                   title={c.name + ' · ' + c.description}
                   aria-label={c.name}

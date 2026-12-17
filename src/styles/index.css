@@ -14,3 +14,35 @@
 @import './room.css';
 @import './factions.css';
 @import './heroes.css';
+
+/* Цитата целиком остаётся в нижней части карты. */
+#lobby .tile .quote.longCopy,
+.viewer .quote.longCopy {
+  font-size: min(6.15cqw, 16px);
+  line-height: 1.13;
+}
+.fullcard .quote b {
+  hyphens: auto;
+}
+#boss span {
+  overflow-wrap: anywhere;
+}
+#lobby .tile .quote {
+  font-size: min(7cqw, 15px);
+}
+#lobby .tile .quote b {
+  font-size: 1.16em;
+}
+#lobby .tile .quote.longCopy b {
+  font-size: 1.25em;
+}
+#modal .choice {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  padding: 12px 0;
+}
+#modal .choice .outline {
+  padding: 10px 16px;
+}

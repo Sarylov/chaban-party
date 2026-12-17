@@ -18,12 +18,12 @@ function write(key, value) {
     return false;
   }
 }
-const settings = read('party-decks-v3') ?? {};
-const old = read('table-v2') ?? {};
-const initial = settings.faction ?? old.f;
+const settings = read('party-redux-404-v1') ?? {};
+const old = read('party-decks-v3') ?? {};
+const initial = settings.faction ?? old.faction;
 const faction = Number.isInteger(initial) && factions[initial] ? initial : 0;
 const selected = factions.map((_, f) => {
-  const id = settings.selected?.[f] ?? old.profiles?.[f]?.leader;
+  const id = settings.selected?.[f];
   return allowedLeader(id, f) ? id : 5 + f;
 });
 export const preferences = { faction, leaderIndex: selected[faction] };
@@ -50,7 +50,7 @@ export function savePreferences() {
   selected[f] = l;
   const decks = { ...settings.decks };
   for (const [id, keys] of profiles) decks[id] = [...keys];
-  write('party-decks-v3', { faction: f, selected, decks });
+  write('party-redux-404-v1', { faction: f, selected, decks });
 }
 export function resetDeck() {
   const { faction, leaderIndex: id } = preferences;

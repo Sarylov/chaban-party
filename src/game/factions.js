@@ -1,84 +1,37 @@
-// Порядок фракций и лидеров используется в сохранениях и в сетевой игре.
-const pairs = (rows) => rows.filter((row) => row.length === 2).length;
-const occupied = (rows) => rows.filter((row) => row.length).length;
+import { clans } from './units.js';
+import { factionRules } from './redux/rules.js';
 
-export const factions = [
-  {
-    name: 'Свой круг',
-    color: '#234d91',
-    icon: 'fox',
-    rule: 'Займите три ряда, чтобы получить 4 очка.',
-    bonus: (rows) => (occupied(rows) === 3 ? 4 : 0),
-    leader: {
-      portrait: 24,
-      name: 'Княгиня',
-      skill: 'Под одним знаменем',
-      description: 'По 2 очка за каждый занятый ряд.',
-      points: (rows) => 2 * occupied(rows),
-    },
-  },
-  {
-    name: 'Ночной дозор',
-    color: '#633d85',
-    icon: 'owl',
-    rule: 'Два стрелка или больше дают 3 очка.',
-    bonus: (rows) => (rows[1].length >= 2 ? 3 : 0),
-    leader: {
-      portrait: 28,
-      name: 'Звездочёт',
-      skill: 'Полярная звезда',
-      description: 'По 2 очка за стрелка, максимум 6 за раунд.',
-      points: (rows) => 2 * Math.min(rows[1].length, 3),
-    },
-  },
-  {
-    name: 'Гости таверны',
-    color: '#892031',
-    icon: 'cup',
-    rule: 'По 2 очка за ряд с двумя и более отрядами.',
-    bonus: (rows) => 2 * rows.filter((r) => r.length >= 2).length,
-    leader: {
-      portrait: 32,
-      name: 'Хозяйка',
-      skill: 'Стол на двоих',
-      description: 'По 5 очков за ряд ровно с двумя отрядами.',
-      points: (rows) => 5 * pairs(rows),
-    },
-  },
-  {
-    name: 'Дикий стан',
-    color: '#355f49',
-    icon: 'fire',
-    rule: 'Ряд из трёх и более отрядов даёт 5 очков один раз за раунд.',
-    bonus: (rows) => (rows.some((r) => r.length >= 3) ? 5 : 0),
-    leader: {
-      portrait: 20,
-      name: 'Атаман',
-      skill: 'Шумная ватага',
-      description: 'По 2 очка за каждый отряд в самом большом ряду, до 6.',
-      points: (rows) => 2 * Math.min(3, Math.max(...rows.map((r) => r.length))),
-    },
-  },
-  {
-    name: 'Вольный флот',
-    color: '#206676',
-    icon: 'guard',
-    rule: 'По 1 очку за занятый крайний ряд (ближний бой и осада).',
-    bonus: (rows) => Number(!!rows[0].length) + Number(!!rows[2].length),
-    leader: {
-      portrait: 14,
-      name: 'Капитан',
-      skill: 'Попутный ветер',
-      description: 'По 2 очка за отряд в осаде, максимум 5 за раунд.',
-      points: (rows) => Math.min(5, 2 * rows[2].length),
-    },
-  },
+const badges = [
+  ['Королевства Севера', '#234d91', 'tower', 14, 24],
+  ['Нильфгаард', '#633d85', 'sun', 25, 30],
+  ['Скоя’таэли', '#892031', 'bow', 22, 31],
+  ['Чудовища', '#355f49', 'fire', 29, 19],
+  ['Скеллиге', '#206676', 'guard', 27, 33],
 ];
-
-export const factionLeaders = factions.map(({ leader: { points, ...card } }, faction) => ({
-  ...card,
-  faction,
-  passive: true,
+const skills = {
+  CP_CLEAR_WEATHER: 'Чистое небо',
+  CP_SIEGE_HORN: 'Процветание · осада',
+  CP_PICK_RAIN_CARD: 'Проливной дождь',
+  EFFECT_RANGED_SCORCH: 'Казнь · стрелки',
+  CP_PICK_FROST_CARD: 'Трескучий мороз',
+  EFFECT_AGILE_REPOSITION: 'Проворство',
+  EFFECT_GRAVEYARD_SHUFFLE: 'Возврат сброса',
+  CP_MELEE_SCORCH: 'Казнь · ближний бой',
+  CP_PICK_WEATHER_CARD: 'Погода',
+  CP_MELEE_HORN: 'Процветание · ближний бой',
+};
+function leader(faction, index) {
+  const card = clans[faction].filter((c) => c.id >= 1000)[index];
+  return { ...card, faction, portrait: badges[faction][3 + index], skill: skills[card.effect] };
+}
+export const factionLeaders = clans.map((_, f) => leader(f, 0));
+export const leaders = [...[2, 3, 0, 4, 1].map((f) => leader(f, 1)), ...factionLeaders];
+export const factions = badges.map(([name, color, icon], i) => ({
+  name,
+  color,
+  icon,
+  rule: factionRules[i],
+  leader: factionLeaders[i],
 }));
 
 export function sideFaction(match, side) {

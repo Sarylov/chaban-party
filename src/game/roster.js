@@ -1,144 +1,17 @@
-import { forecasts, originals, powers, isSpecial, rows } from './catalog.js';
-import { units } from './units.js';
+import { originals, factionCards, byNumber, isSpecial } from './catalog.js';
+export const specials = factionCards.map((list) =>
+  list.filter((c) => !c.formOnly && !isSpecial(c)),
+);
+export const forms = factionCards.flat().filter((c) => c.formOnly);
+export const collection = [...originals, ...factionCards.flat().filter((c) => !c.formOnly)];
 
-const abilities = [
-  'support',
-  'voice',
-  'arrive',
-  'gather',
-  'solo',
-  'reply',
-  'guard',
-  'late',
-  'map',
-  'crowd',
-  'pair',
-  'spy',
-  'medic',
-  'call',
-  'bond',
-  'shift',
-  'hero',
-  'strike',
-  'banner',
-  'storm',
-  'last',
-];
-const portraits = units.map((_, f) => {
-  const faces = Array.from({ length: 28 }, (_, index) => 8 + ((index * 9 + f * 5) % 28));
-  if (f >= 3) return faces;
-  const featured = [25 + f * 4, 26 + f * 4, 27 + f * 4];
-  return [...featured, ...faces.filter((i) => !featured.includes(i))];
-});
-function unit([name, r, n, effect, target], slot, faction) {
-  const a = abilities.indexOf(effect);
-  if (!powers[a]) throw Error('Неизвестный эффект ' + effect);
-  const [title, rule] = powers[a];
-  const i = portraits[faction][(slot + (slot >= 28 ? 7 : 0)) % 28];
-  const card = {
-    key: 'unit-' + faction + '-' + slot,
-    slot,
-    faction,
-    name,
-    n,
-    r,
-    a,
-    i,
-    title,
-    description: rule,
-    q: title,
-    reserve: false,
-  };
-  if (effect === 'call' || effect === 'bond') {
-    const ally = units[faction][target][0];
-    card.partner = 'unit-' + faction + '-' + target;
-    card.q = 'В паре · ' + ally;
-    card.description =
-      effect === 'call'
-        ? 'Вызывает из колоды карту «' + ally + '».'
-        : 'Получает +4, пока рядом есть «' + ally + '».';
-  }
-  if (effect === 'shift') {
-    card.form = {
-      ...card,
-      key: 'form-' + faction + '-' + slot,
-      name: target,
-      n: 10,
-      i: (i + 13) % 36,
-      a: 6,
-      title: 'Новая форма',
-      q: 'Из карты «' + name + '»',
-      description: 'Базовая сила 10. Защита от голосовых.',
-    };
-    card.description =
-      'При поддержке в ряду или под эликсиром превращается в «' +
-      target +
-      '» (10, защита от голосовых).';
-    card.q = 'Форма · ' + target;
-  }
-  return card;
+// Один номер Redux может иметь несколько физических экземпляров.
+function copies(c) {
+  return Array.from({ length: c.copies ?? 1 }, (_, i) => (i ? { ...c, key: c.key + '-' + i } : c));
 }
-export const specials = units.map((list, f) => list.map((u, i) => unit(u, i, f)));
-export const forms = specials.flat().flatMap((c) => (c.form ? [c.form] : []));
-
-const tactic = (name, spell, art, symbol, description, faction) => ({
-  key: 'tactic-' + spell,
-  name,
-  spell,
-  art,
-  symbol,
-  title: name,
-  description,
-  q: {
-    elixir: 'Раскрывает все формы',
-    burn: 'Удар по сильнейшему',
-    fort: 'Укрепляет осаду',
-    ambush: 'Удар по стрелкам',
-  }[spell],
-  n: 0,
-  reserve: false,
-  ...(faction === undefined ? {} : { faction }),
-});
-const common = [
-  ...forecasts,
-  ...originals.slice(0, 8),
-  tactic('Эликсир', 'elixir', 3, 'cup', 'Открывает все ваши формы до конца раунда.'),
-  tactic('Костёр', 'burn', 2, 'fire', 'Убирает сильнейший обычный отряд врага с силой от 8.'),
-];
-const clanSpells = [
-  tactic(
-    'Бастион',
-    'fort',
-    0,
-    'tower',
-    'Усиливает осаду на 6 до конца раунда, пока там есть обычный отряд.',
-    0,
-  ),
-  tactic('Засада', 'ambush', 1, 'bow', 'Убирает сильнейшего обычного стрелка врага.', 1),
-  ...[
-    [0, 2],
-    [0, 1],
-    [1, 2],
-  ].map((zones, i) => ({
-    key: 'front-' + i,
-    name: ['Суховей', 'Пурга', 'Шторм'][i],
-    weather: i + 4,
-    zones,
-    art: [1, 0, 2][i],
-    symbol: ['mist', 'snow', 'rain'][i],
-    faction: i + 2,
-    title: 'Двойная непогода',
-    q: zones.map((r) => rows[r]).join(' и '),
-    description:
-      zones.map((r) => rows[r]).join(' и ') +
-      '. Базовая сила обычных отрядов обеих сторон равна 1.',
-    n: 0,
-    reserve: false,
-  })),
-];
-export const pool = (f) => [...common, ...specials[f], clanSpells[f]];
-export const collection = [...common, ...specials.flat(), ...clanSpells];
-export const catalogByKey = new Map(collection.map((c) => [c.key, c]));
+const all = collection.flatMap(copies).sort((a, b) => Number(b.id === 3) - Number(a.id === 3));
+export const catalogByKey = new Map(all.map((c) => [c.key, c]));
+export const pool = (f) => all.filter((c) => c.faction === undefined || c.faction === f);
 
 export function deckIssue(cards) {
   const special = cards.filter(isSpecial).length;
@@ -148,23 +21,53 @@ export function deckIssue(cards) {
   return '';
 }
 
-// Две готовые сборки на фракцию. Общие карты остаются в начале раздачи при равных ключах сортировки.
+// Сборки проекта используют номера Redux. Одинаковые номера занимают разные слоты.
+const builds = [
+  [
+    [11, 12, 101, 121, 126, 127, 105, 109, 107, 175, 111, 112, 113, 140, 100, 106, 161, 162, 163],
+    [11, 12, 101, 121, 126, 127, 105, 109, 107, 175, 125, 125, 145, 111, 112, 113, 120, 120, 170],
+  ],
+  [
+    [
+      200, 201, 250, 250, 250, 211, 213, 214, 219, 249, 206, 208, 246, 247, 216, 231, 236, 207,
+      217,
+    ],
+    [
+      200, 211, 253, 214, 218, 249, 206, 208, 246, 247, 254, 231, 236, 230, 230, 230, 252, 251,
+      251,
+    ],
+  ],
+  [
+    [301, 302, 303, 306, 309, 326, 315, 365, 322, 341, 366, 305, 340, 340, 340, 313, 8, 135, 136],
+    [301, 302, 303, 308, 365, 309, 326, 315, 322, 341, 366, 305, 340, 340, 340, 313, 8, 135, 136],
+  ],
+  [
+    [16, 18, 20, 335, 336, 337, 413, 400, 403, 453, 453, 453, 407, 415, 435, 404, 8, 135, 136],
+    [16, 18, 335, 336, 337, 413, 400, 407, 415, 435, 455, 456, 457, 496, 404, 403, 8, 135, 136],
+  ],
+  [
+    [
+      501, 502, 504, 505, 506, 510, 509, 513, 515, 525, 529, 532, 536, 535, 560, 520, 524, 533,
+      541,
+    ],
+    [
+      501, 502, 504, 505, 509, 513, 515, 515, 525, 529, 532, 536, 560, 561, 562, 506, 510, 520,
+      524,
+    ],
+  ],
+];
 export function starter(f, leader = 5 + f) {
-  const alternative = leader < 5;
-  const slots = alternative
-    ? [0, 1, 2, 3, 4, 5, 6, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26]
-    : Array.from({ length: 17 }, (_, i) => i);
-  if (alternative && f === 3) {
-    slots[6] = 16;
-    slots[15] = 28;
-  }
-  if (!alternative) slots.push(20);
-  const friends = alternative ? [0, 1, 5, 6, 7] : [0, 1, 2, 3, 4];
-  const weather = alternative ? [0, 3] : [0, 1, 3];
-  return [
-    ...weather.map((i) => forecasts[i]),
-    ...friends.map((i) => originals[i]),
-    ...slots.map((i) => specials[f][i]),
-    ...(alternative ? [common[12], clanSpells[f]] : []),
-  ].map((c) => ({ ...c, reserve: false }));
+  const alt = Number(leader < 5);
+  const spells = [3, 6, [25, 5, 2, 24, 23][f], alt && [3, 4].includes(f) ? 1 : 0];
+  const core = builds[f][alt];
+  const ids = [...spells, 7, 9, 10, ...core];
+  const used = new Map();
+  return ids.map((id) => {
+    const n = used.get(id) ?? 0;
+    used.set(id, n + 1);
+    const card = catalogByKey.get(byNumber.get(id).key + (n ? '-' + n : ''));
+    if (!card || (card.faction !== undefined && card.faction !== f))
+      throw Error('Неверный номер Redux ' + id);
+    return { ...card };
+  });
 }

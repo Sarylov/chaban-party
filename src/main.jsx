@@ -20,6 +20,7 @@ import { enableDrag } from './browser/drag.js';
 import { enableKeyboard } from './browser/keyboard.js';
 import { boardRects, settleBoard, deckRects, arrangeDeck } from './browser/motion.js';
 import { hideHint, showHint } from './ui/cards/hints.js';
+import { chooseAction, chooseFirst } from './ui/dialogs/choices.js';
 import { closePopup } from './ui/dialogs/modal.js';
 import { showRules } from './ui/dialogs/help.js';
 import { chooseLeader, commander } from './ui/dialogs/leaderDialogs.js';
@@ -198,7 +199,8 @@ function launch() {
   if (deckIssue(cards)) return;
   showBoard();
   const opponent =
-    (preferences.faction + 1 + Math.floor(Math.random() * (factions.length - 1))) % factions.length;
+    (preferences.faction + 1 + Math.floor(Math.random() * (factions.length - 1))) %
+    factions.length;
   const options = leaders.map((l, i) => (l.faction === opponent ? i : -1)).filter((i) => i >= 0);
   const botLeader = options[Math.floor(Math.random() * options.length)];
   const botDeck = starter(opponent, botLeader);
@@ -227,7 +229,8 @@ function viewHand(id, change = false) {
   const list = hands[actor],
     start = list.indexOf(id);
   if (start < 0) return;
-  const canPlay = !change && !match.pending && turn === actor && !cover && !ended && !passed[actor];
+  const canPlay =
+    !change && !match.pending && turn === actor && !cover && !ended && !passed[actor];
   openViewer({
     cards,
     list,
@@ -242,6 +245,7 @@ function viewHand(id, change = false) {
       }
       closePopup();
       selectCard(list[index]);
+      if (change) chooseFirst(match, dispatch);
     },
     play: canPlay
       ? (index) => {
@@ -262,7 +266,10 @@ function viewHand(id, change = false) {
       tone(540);
       renderBoard();
       if (remainingSwaps(match)) viewHand(selected, true);
-      else closePopup();
+      else {
+        closePopup();
+        chooseFirst(match, dispatch);
+      }
     },
   });
 }
@@ -297,6 +304,10 @@ function showTurn() {
   clearTimeout(botTimer);
   selected = match.ended ? null : (match.hands[match.actor][0] ?? null);
   renderBoard();
+  if (match.chooser != null) {
+    chooseFirst(match, dispatch);
+    return;
+  }
   if (match.ended) {
     showResults(match, enterLobby, () =>
       !match.online && matchOver(match) ? launch() : dispatch({ type: 'next' }),
@@ -308,9 +319,10 @@ function showTurn() {
 const actions = {
   selectCard,
   zoom: viewHand,
-  play: (id) => dispatch({ type: 'play', side: match.actor, id }),
+  play: (id, row) => chooseAction(match, { type: 'play', side: match.actor, id, row }, dispatch),
   pass: () => dispatch({ type: 'pass', side: match.actor }),
-  commander: (side) => commander(match, side, () => dispatch({ type: 'leader', side })),
+  commander: (side) =>
+    commander(match, side, () => chooseAction(match, { type: 'leader', side }, dispatch)),
   inspectDeck: (side) => inspectDeck(match, side),
   historyView: () => historyView(match.log),
 };

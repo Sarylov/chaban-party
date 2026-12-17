@@ -1,117 +1,168 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { originals, forecasts, leaders } from '../src/game/catalog.js';
-import { starter } from '../src/game/roster.js';
-import { validate } from '../src/game/collection.js';
+import { leaders, byNumber } from '../src/game/catalog.js';
+import { starter, forms } from '../src/game/roster.js';
 import {
   createMatch,
   reduceMatch,
   remainingSwaps,
+  acceptsCard,
   leaderAvailable,
   matchOver,
-  acceptsCard,
 } from '../src/game/match.js';
+import { evaluate, fieldCard } from '../src/game/scoring.js';
 import { chooseMove } from '../src/game/bot.js';
-import { evaluate } from '../src/game/scoring.js';
+import { place, resetTable } from '../src/game/effects.js';
 
-const cards = [...forecasts, ...originals.slice(0, 12)];
-function deal(leader = 0, deck = cards) {
-  return createMatch({ cards: deck, captains: [leaders[leader], leaders[3]] }, () => 0.5);
+function table(left = [], right = [], faction = [0, 0]) {
+  const game = createMatch(
+    {
+      decks: faction.map((f) => starter(f)),
+      captains: faction.map((f) => leaders[f + 5]),
+      faction,
+      online: false,
+    },
+    () => 0.5,
+  );
+  for (const [side, list] of [left, right].entries())
+    list.forEach((number, index) => (game.cards[side * 26 + index] = byNumber.get(number)));
+  game.chooser = null;
+  game.turn = 0;
+  return game;
 }
-const play = (game, id) => reduceMatch(game, { type: 'play', side: game.turn, id });
-const pass = (game) => reduceMatch(game, { type: 'pass', side: game.turn });
+const play = (g, id, extra = {}) => reduceMatch(g, { type: 'play', side: g.turn, id, ...extra });
+const pass = (g) => reduceMatch(g, { type: 'pass', side: g.turn });
+const next = (g) => reduceMatch(g, { type: 'next' });
 
-test('У каждого игрока своя рука. Неверный ход не меняет партию', () => {
-  const game = deal();
-  assert.notEqual(game.hands[0], game.hands[1]);
-  assert.equal(reduceMatch(game, { type: 'play', side: 1, id: 5 }), game);
-  assert.equal(play(game, 20), game);
-  const copy = structuredClone(game);
-  const next = play(game, 5);
-  assert.deepEqual(game, copy);
-  assert.equal(next.turn, 1);
-  assert.equal(next.hands[0].length, 9);
-  assert.equal(next.hands[1].length, 10);
-  assert.equal(next.scores[0].sum, 6);
+test('Раздача, две замены, проверка хода и неизменность исходного состояния', () => {
+  let g = table([7], [7]);
+  const before = structuredClone(g);
+  assert.equal(play(g, 26), g);
+  assert.equal(reduceMatch(g, { type: 'play', side: 1, id: 26 }), g);
+  assert.equal(play(g, 0).scores[0].sum, 12);
+  const move = chooseMove(g, () => 0.5);
+  assert.notEqual(reduceMatch(g, move), g);
+  assert.deepEqual(g, before);
+  for (let id = 0; id < 2; id++) g = reduceMatch(g, { type: 'swap', side: 0, id });
+  assert.equal(remainingSwaps(g), 0);
+  assert.equal(g.hands[0].length, 10);
+  assert.equal(reduceMatch(g, { type: 'swap', side: 0, id: 3 }), g);
 });
-test('Сказитель даёт 11 карт, остаток колоды ограничивает замены', () => {
-  const game = deal(4, cards.slice(0, 12));
-  assert.equal(game.hands[0].length, 11);
-  assert.equal(remainingSwaps(game), 1);
-  const next = reduceMatch(game, { type: 'swap', side: 0, id: 3 });
-  assert.equal(next.hands[0][3], 11);
-  assert.equal(remainingSwaps(next), 0);
-  assert.equal(reduceMatch(next, { type: 'swap', side: 0, id: 4 }), next);
-  assert.equal(remainingSwaps(deal()), 2);
+test('Шпион даёт одну карту и отрицательную силу сопернику', () => {
+  const g = table([213]);
+  assert.ok(acceptsCard(g.cards[0], 1, 0, 0));
+  assert.ok(!acceptsCard(g.cards[0], 0, 0, 0));
+  const h = play(g, 0);
+  assert.equal(h.hands[0].length, 10);
+  assert.equal(h.scores[1].sum, -3);
+  assert.deepEqual(h.field[1], [0]);
 });
-test('Мороз действует на обе стороны, ясное небо очищает ряды и отправляет карты в отбой', () => {
-  const game = play(play(play(deal(), 5), 5), 0);
-  assert.deepEqual(
-    game.scores.map((s) => s.sum),
-    [3, 1],
+test('Медик выбирает цель, чучело возвращает шпиона, герой защищён', () => {
+  const g = table([107, 0], [213]);
+  g.cards[10] = byNumber.get(7);
+  g.cards[11] = byNumber.get(108);
+  g.grave[0] = g.drawPiles[0].splice(0, 2);
+  assert.equal(play(g, 0, { target: 10 }), g);
+  const h = play(play(g, 0, { target: 11 }), 26);
+  assert.deepEqual(h.field[0], [0, 11, 26]);
+  const decoy = play(h, 1, { target: 26 });
+  assert.ok(decoy.hands[0].includes(26));
+  assert.equal(decoy.scores[0].sum, 6);
+  assert.equal(play(h, 1, { target: 10 }), h);
+});
+test('Сбор вызывает карты из руки и колоды, прочная связь учитывает копии', () => {
+  const g = table([8, 135, 140, 140, 140, 140, 140, 140, 140, 140, 136]);
+  const h = play(g, 0);
+  assert.deepEqual(h.field[0], [0, 1, 10]);
+  assert.equal(h.scores[0].sum, 24);
+  const b = table([305, 340, 340, 340]);
+  assert.deepEqual(evaluate(b, [[0, 1, 2, 3], []])[0].values, { 0: 16, 1: 8, 2: 8, 3: 8 });
+});
+test('Командирские рога не складываются, поддержка не усиливает себя и героев', () => {
+  const g = table([12, 12, 135, 136, 7, 422]);
+  assert.equal(evaluate(g, [[0, 1, 2], []])[0].values[2], 14);
+  assert.equal(evaluate(g, [[0, 1, 4], []])[0].values[4], 12);
+  const b = table([170, 140]);
+  assert.deepEqual(evaluate(b, [[0, 1], []])[0].values, { 0: 10, 1: 7 });
+});
+test('Казнь уничтожает всех равных, у Трисс цель — вражеская осада с силой от 10', () => {
+  const g = table([25, 7, 135], [136]);
+  g.field = [[1, 2], [26]];
+  const h = play(g, 0);
+  assert.deepEqual(h.field, [[1], []]);
+  const b = table([11], [140, 140]);
+  b.field[1] = [26];
+  assert.equal(play(b, 0).field[1].length, 1);
+  b.field[1].push(27);
+  assert.equal(play(b, 0).field[1].length, 0);
+});
+test('Превращения и перерождение открывают все 12 дополнительных форм', () => {
+  const turned = new Set();
+  for (const c of byNumber.values()) {
+    if (!['MORPH', 'REBIRTH'].includes(c.effect)) continue;
+    const g = table([c.id, 1, 7]);
+    place(g, 0, { id: 0 });
+    place(g, 0, { id: 2 });
+    assert.equal(fieldCard(g, 0).id, c.id);
+    if (c.effect === 'MORPH') place(g, 0, { id: 1, row: c.r });
+    else resetTable(g);
+    assert.equal(fieldCard(g, 0).id, c.refs[0]);
+    if (fieldCard(g, 0).formOnly) turned.add(c.refs[0]);
+  }
+  assert.deepEqual(turned, new Set(forms.map((c) => c.id)));
+});
+test('Погода, отмена двойного фронта, выбор ряда и очищение лидером', () => {
+  let g = table([10, 2], [23, 7]);
+  g = play(g, 0, { row: 1 });
+  assert.deepEqual(g.field[0], [0]);
+  assert.deepEqual(g.scores[0].groups[1], [0]);
+  g = play(g, 26);
+  assert.equal(g.scores[0].sum, 1);
+  g = play(g, 1);
+  assert.deepEqual([...g.climate.keys()], [0, 2]);
+  assert.deepEqual(g.grave[1], [26]);
+  g = play(g, 27);
+  assert.equal(g.scores[1].sum, 12);
+  g = reduceMatch(g, { type: 'leader', side: 0 });
+  assert.equal(g.climate.size, 0);
+  assert.equal(leaderAvailable(g, 0), false);
+  assert.equal(g.scores[0].sum, 15);
+});
+test('Первый ход Скоя’таэлей, ничья Нильфгаарда, добор Севера и окончание матча', () => {
+  const e = createMatch(
+    { decks: [starter(2), starter(0)], captains: [leaders[7], leaders[5]], faction: [2, 0] },
+    () => 0.5,
   );
-  const clear = play(game, 3);
-  assert.deepEqual(
-    clear.scores.map((s) => s.sum),
-    [6, 4],
-  );
-  assert.deepEqual(clear.grave, [[0], [3]]);
-  assert.equal(game.climate.size, 1);
-  assert.equal(clear.climate.size, 0);
+  assert.equal(reduceMatch(e, { type: 'first', side: 0, first: 1 }).turn, 1);
+  const tie = pass(pass(table([], [], [0, 1])));
+  assert.deepEqual(tie.wins, [0, 1]);
+  assert.ok(matchOver(pass(pass(next(tie)))));
+  const north = pass(pass(play(table([7]), 0)));
+  assert.equal(north.hands[0].length, 10);
+  assert.ok(matchOver(pass(pass(next(pass(pass(table())))))));
 });
-test('Усиление лидера работает один раунд, повторная активация невозможна', () => {
-  let game = reduceMatch(deal(), { type: 'leader', side: 0 });
-  game = play(pass(game), 5);
-  assert.equal(game.scores[0].sum, 8);
-  assert.equal(reduceMatch(game, { type: 'leader', side: 0 }), game);
-  game = reduceMatch(pass(game), { type: 'next' });
-  assert.equal(game.round, 2);
-  assert.deepEqual(game.grave[0], [5]);
-  assert.equal(leaderAvailable(game, 0), false);
-  assert.deepEqual(game.boost, [-1, -1]);
-  assert.equal(game.scores[0].sum, 0);
+
+test('У Скеллиге два разных отряда возвращаются даже при наличии медика', () => {
+  const g = table([529, 513, 501, 515], [], [4, 0]);
+  g.hands[0].splice(0, 4);
+  g.grave[0] = [0, 1, 2, 3];
+  g.round = 3;
+  resetTable(g);
+  assert.equal(g.field[0].length, 2);
+  assert.ok(g.grave[0].includes(2));
+  assert.equal(new Set([...g.grave[0], ...g.field[0]]).size, 4);
 });
-test('Усиление ограничено шестью очками', () => {
-  const g = deal();
-  const field = [[5, 8, 11, 12], []];
-  const base = evaluate(g, field)[0].sum;
-  assert.equal(evaluate({ ...g, boost: [0, -1] }, field)[0].sum, base + 6);
-});
-test('Погода, поддержка, иммунитет и усиление применяются по порядку', () => {
-  const game = deal();
-  // Саня усиливает Дядю Льва. Голосовое Бори действует только на Саню.
-  const field = [[9, 14], [6]];
-  assert.deepEqual(evaluate(game, field)[0].values, { 9: 3, 14: 10 });
-  assert.deepEqual(evaluate({ ...game, boost: [1, -1] }, field, new Set([1]))[0].values, {
-    9: 0,
-    14: 3,
-  });
-  assert.equal(evaluate(game, [[4, 5, 6], []])[0].bonus, 6);
-  assert.equal(evaluate({ ...game, round: 2 }, [[8], []])[0].sum, 8);
-});
-test('Две ничьи завершают партию, дополнительный раунд недоступен', () => {
-  const first = pass(pass(deal()));
-  const second = pass(pass(reduceMatch(first, { type: 'next' })));
-  assert.deepEqual(second.wins, [2, 2]);
-  assert.equal(matchOver(second), true);
-  assert.equal(reduceMatch(second, { type: 'next' }), second);
-});
-test('Бот выбирает легальный ход без изменения исходной партии', () => {
-  const game = play(deal(), 4);
-  const before = structuredClone(game);
-  const action = chooseMove(game, () => 0.5);
-  assert.deepEqual(before, game);
-  assert.notEqual(reduceMatch(game, action), game);
-});
-test('Правила размещения одинаковы для мыши и сенсорного ввода', () => {
-  assert.ok(acceptsCard(cards[5], 0, 0, 0));
-  assert.ok(!acceptsCard(cards[5], 1, 0, 0));
-  assert.ok(acceptsCard(cards[0], 1, 0, 0));
-  assert.ok(!acceptsCard(cards[0], 1, 2, 0));
-});
-test('Контроль размера колоды и повторов', () => {
-  const deck = starter(0);
-  assert.throws(() => validate([...deck, deck[0]], 0));
-  assert.throws(() => validate(deck.slice(0, 20), 0));
-  assert.equal(validate(deck, 0).length, 26);
+test('Чудовища сохраняют отряд, а Бран выбирает погоду только из своей колоды', () => {
+  const g = table([455, 456, 457], [], [3, 4]);
+  place(g, 0, { id: 0 });
+  assert.equal(g.field[0].length, 3);
+  g.round = 2;
+  resetTable(g);
+  assert.equal(g.field[0].length, 1);
+  g.cards[36] = byNumber.get(5);
+  g.turn = 1;
+  assert.equal(reduceMatch(g, { type: 'leader', side: 1, target: 0 }), g);
+  const h = reduceMatch(g, { type: 'leader', side: 1, target: 36 });
+  assert.equal(h.climate.get(2), 36);
+  assert.ok(!h.drawPiles[1].includes(36));
 });

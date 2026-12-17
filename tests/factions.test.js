@@ -2,8 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { leaders } from '../src/game/catalog.js';
 import { starter, specials, pool, forms, collection } from '../src/game/roster.js';
-import { evaluate } from '../src/game/scoring.js';
-import { setup, duel, snapshot, readSnapshot } from '../src/network/duel.js';
+import { setup } from '../src/network/duel.js';
 
 function player(faction) {
   return setup({
@@ -34,38 +33,24 @@ test('Пять фракций, 174 доступные карты и 12 форм 
   for (let f = 0; f < 5; f++) {
     assert.equal(leaders.filter((c) => c.faction === f).length, 2);
     for (const c of specials[f]) {
-      assert.ok(c.title && c.description && c.i >= 0 && c.i < 36);
-      if (c.partner) assert.ok(pool(f).some((x) => x.key === c.partner));
+      assert.ok(c.title && c.q && c.i >= 0 && c.i < 36);
+      assert.equal(pool(f).filter((x) => x.id === c.id).length, c.copies ?? 1);
     }
   }
   for (const [leader, { faction }] of leaders.entries()) {
     const deck = starter(faction, leader);
     assert.equal(setup({ cards: deck, leader, faction }).cards.length, 26);
-    assert.equal(
-      new Set(deck.filter((c) => c.a !== undefined).map((c) => c.i)).size,
-      deck.filter((c) => c.a !== undefined).length,
-    );
+    assert.equal(new Set(deck.map((c) => c.key)).size, deck.length);
   }
 });
 
-test('Княгиня и Звездочёт усиливают свои ряды. На обоих экранах совпадают очки', () => {
-  const players = [player(0), player(1)],
-    room = duel(players, () => 0.5),
-    g = room.game;
-  g.field = [
-    [3, 4, 5],
-    [31, 32],
-  ];
-  g.hands = g.hands.map((h, s) => h.filter((id) => !g.field[s].includes(id)));
-  const scores = evaluate(g);
-  assert.deepEqual(
-    scores.map((s) => s.bonus),
-    [12, 7],
-  );
-  assert.deepEqual(readSnapshot(snapshot(room), players).game.scores, scores);
-});
-test('Хозяйка поощряет пары, третий отряд отменяет её бонус', () => {
-  const g = duel([player(2), player(1)]).game;
-  assert.equal(evaluate(g, [[4, 7], []])[0].leaderBonus, 5);
-  assert.equal(evaluate(g, [[4, 7, 10], []])[0].leaderBonus, 0);
+test('У каждого описания и параметров один номер Redux', () => {
+  const all = [...collection, ...forms, ...leaders];
+  assert.equal(new Set(all.map((c) => c.id)).size, 186);
+  for (const c of all) assert.ok(c.name && c.q && (!c.effect || c.description), c.id);
+  assert.equal(all.filter((c) => c.hero).length, 11);
+  assert.equal(collection.find((c) => c.id === 213).r, 0);
+  assert.equal(collection.find((c) => c.id === 201).q, 'Призывает: Бригаду «Наузикаа»');
+  assert.deepEqual(forms.find((c) => c.id === 37).refs, [35, 36]);
+  assert.equal(collection.find((c) => c.id === 504).name, 'Драйг Бон-Дху');
 });

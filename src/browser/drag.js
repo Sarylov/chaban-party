@@ -109,7 +109,7 @@ export function enableDrag({ getMatch, moveCard, act, hideHint }) {
       if (d.deck && !getMatch()) {
         moveCard(d.id);
       } else if (!d.deck && getMatch()?.actor === d.side && playable(d.id)) {
-        act(d.id);
+        act(d.id, +valid.dataset.row);
       }
     } finally {
       setDropStart(null);
@@ -136,7 +136,8 @@ export function enableDrag({ getMatch, moveCard, act, hideHint }) {
   document.addEventListener('pointerup', (e) => release(e, true));
   for (const type of ['pointercancel', 'lostpointercapture'])
     document.addEventListener(type, (e) => release(e));
-  for (const type of ['blur', 'resize', 'pagehide']) window.addEventListener(type, () => release());
+  for (const type of ['blur', 'resize', 'pagehide'])
+    window.addEventListener(type, () => release());
   document.addEventListener(
     'keydown',
     (e) => {

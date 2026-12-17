@@ -149,7 +149,9 @@ function HandViewer({ cards, list, start, change, remaining, leave, replace, pla
           return (
             <div key={id} className="cardRule" aria-hidden={i !== index}>
               <b>
-                <Icon id={isSpecial(c) ? c.symbol : skillIcons[c.a]} />
+                {(isSpecial(c) || skillIcons[c.effect]) && (
+                  <Icon id={isSpecial(c) ? c.symbol : skillIcons[c.effect]} />
+                )}
                 {c.title}
               </b>
               {describe(c)}

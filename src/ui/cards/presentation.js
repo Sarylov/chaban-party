@@ -2,31 +2,29 @@ import { esc } from '../../browser/dom.js';
 import { describe, isHero, isSpecial, rows } from '../../game/catalog.js';
 
 export const icons = ['swords', 'bow', 'tower'];
-export const skillIcons = [
-  'friends',
-  'voice',
-  'arrive',
-  'plus',
-  'soloist',
-  'change',
-  'guard',
-  'night',
-  'fox',
-  'owl',
-  'cup',
-  'cards',
-  'plus',
-  'friends',
-  'change',
-  'fire',
-  'star',
-  'swords',
-  'guard',
-  'cloud',
-  'history',
-];
+export const skillIcons = {
+  AGILE: 'change',
+  MEDIC: 'plus',
+  SPY: 'spy',
+  BOOST: 'boost',
+  HORN: 'horn',
+  LINKED: 'bond',
+  SUMMON: 'friends',
+  MORPH: 'change',
+  MUSHROOM: 'growth',
+  REBIRTH: 'history',
+  SCORCH: 'fire',
+  SCORCH_MELEE: 'swords',
+  SCORCH_RANGED: 'bow',
+  SCORCH_SIEGE: 'tower',
+};
 export const icon = (id) => `<svg aria-hidden="true"><use href="#${id}"/></svg>`;
-export const skillIcon = (card) => icon(isSpecial(card) ? card.symbol : skillIcons[card.a]);
+export const skillIcon = (card) =>
+  isSpecial(card)
+    ? icon(card.symbol)
+    : skillIcons[card.effect]
+      ? icon(skillIcons[card.effect])
+      : '';
 
 export function pic(card) {
   if (isSpecial(card)) return `var(--weather${card.art ?? card.weather})`;
@@ -57,9 +55,7 @@ export function portrait(card) {
   const rowIcon = weather ? '' : icon(icons[row]);
   const badge = weather ? '' : `<b class="power">${power}</b><div class="ribbon">${rowIcon}</div>`;
   const caption = weather ? '' : `<span>${rowIcon}${rows[row]}</span>`;
-  const paper = weather
-    ? `<b>Особая карта</b>${describe(card)}`
-    : `<b>${esc(title)}</b><div>${describe(card)}</div><em>«${esc(quote)}»</em>`;
+  const paper = `<b>${esc(title)}</b><div>${esc(describe(card))}</div><em>${esc(quote)}</em>`;
   return `<article class="portrait ${kind}">
    <div class="art" style="background-image:${pic(card)}">
     ${badge}<div class="caption"><strong>${esc(name)}</strong>${caption}</div>

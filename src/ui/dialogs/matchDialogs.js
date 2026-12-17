@@ -87,8 +87,13 @@ export function showResults(match, enterLobby, proceed) {
 
   const over = matchOver(match),
     win =
-      (over ? Math.sign(wins[0] - wins[1]) : Math.sign(x - y)) *
-      (match.online && match.actor === 1 ? -1 : 1);
+      (over
+        ? Math.sign(wins[0] - wins[1])
+        : match.winner == null
+          ? 0
+          : match.winner === 0
+            ? 1
+            : -1) * (match.online && match.actor === 1 ? -1 : 1);
   const result = !win
     ? 'Ничья'
     : local
@@ -108,7 +113,7 @@ export function showResults(match, enterLobby, proceed) {
       '<p>Победы в раундах &nbsp; ' +
       wins.join(' ∶ ') +
       '</p>' +
-      (!over && x === y ? '<p>Оба получают по победе.</p>' : '') +
+      (!over && match.winner == null ? '<p>Оба получают по победе.</p>' : '') +
       '<button class="gold" id="next">' +
       (over ? 'Сыграть ещё' : 'Следующий раунд') +
       '</button><button id="backDeck" class="outline">К колоде</button></div>',

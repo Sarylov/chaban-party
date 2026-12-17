@@ -1,23 +1,24 @@
 import { isWeather, rows } from './catalog.js';
 import { deckIssue } from './roster.js';
-import { resetTable, place } from './effects.js';
+import { sideFaction } from './factions.js';
+import { resetTable, place, command, targets } from './effects.js';
 import { evaluate } from './scoring.js';
 
 export function acceptsCard(card, side, row, actor) {
   if (!card || !rows[row] || ![0, 1].includes(side)) return false;
-  if (card.spell)
-    return card.spell === 'ambush'
-      ? side !== actor && row === 1
-      : card.spell === 'burn'
-        ? side !== actor
-        : side === actor && (card.spell !== 'fort' || row === 2);
-  return isWeather(card)
-    ? card.weather === 3 || (card.zones?.includes(row) ?? card.weather === row)
-    : side === (card.a === 11 ? 1 - actor : actor) && card.r === row;
+  if (isWeather(card)) return card.weather === 3 || card.zones.includes(row);
+  if (card.r === undefined) return card.effect === 'SCORCH' || side === actor;
+  return (
+    side === (card.effect === 'SPY' ? 1 - actor : actor) &&
+    (card.effect === 'AGILE' ? row < 2 : row === card.r)
+  );
 }
-export function leaderAvailable({ captains, command }, side) {
-  const leader = captains[side];
-  return !command[side] && !leader.passive;
+export function leaderAvailable(game, side) {
+  const { effect } = game.captains[side];
+  return (
+    !game.command[side] &&
+    (!effect.startsWith('CP_PICK_') || targets(game, side, effect).length > 0)
+  );
 }
 export function remainingSwaps(state) {
   const s = state.actor;
@@ -46,13 +47,10 @@ export function createMatch(
   } else if (Math.min(first.length, second.length) < 12)
     throw Error('Для партии нужно не меньше 12 карт');
   // В сетевой игре у каждой колоды свой диапазон идентификаторов, даже при совпадении имён.
-  const drawPiles = [
-    shuffledIds(first, random),
-    shuffledIds(second, random, decks ? first.length : 0),
-  ];
-  const hands = drawPiles.map((pile, s) => pile.splice(0, captains[s].extraCard ? 11 : 10));
+  const drawPiles = [shuffledIds(first, random), shuffledIds(second, random, first.length)];
+  const hands = drawPiles.map((pile, s) => pile.splice(0, 10));
   const game = {
-    cards: decks ? first.concat(second) : cards,
+    cards: first.concat(second),
     deckSizes: [first.length, second.length],
     online,
     captains,
@@ -65,13 +63,21 @@ export function createMatch(
     wins: [0, 0],
     swaps: [0, 0],
     played: [false, false],
-    command: captains.map((c) => !!c.passive),
+    command: [false, false],
+    variants: {},
+    positions: {},
+    growth: [[], []],
+    fronts: [],
+    seed: Math.floor(random() * 4294967296),
     grave: [[], []],
     field: [[], []],
     climate: new Map(),
     log: [],
     results: [],
   };
+  const elves = [0, 1].filter((s) => sideFaction(game, s) === 2);
+  game.chooser = elves.length === 1 && (online || elves[0] === 0) ? elves[0] : null;
+  if (game.chooser !== null) game.turn = game.chooser;
   game.opening = game.turn;
   return beginRound(game);
 }
@@ -80,30 +86,22 @@ export function createMatch(
 function copyMatch(state) {
   const next = {
     ...state,
-    effects: state.effects.map((e) => ({ ...e })),
+    positions: { ...state.positions },
+    variants: { ...state.variants },
+    fronts: state.fronts.slice(),
+    growth: state.growth.map((r) => r.slice()),
     climate: new Map(state.climate),
   };
   for (const key of ['hands', 'field', 'drawPiles', 'grave'])
     next[key] = state[key].map((ids) => ids.slice());
-  for (const key of ['passed', 'boost', 'command', 'swaps', 'wins', 'played'])
+  for (const key of ['passed', 'command', 'swaps', 'wins', 'played'])
     next[key] = state[key].slice();
   return next;
 }
 function beginRound(game) {
-  resetTable(game);
-  if (
-    game.round === 3 &&
-    game.hands.every((h) => !h.some((i) => Number.isInteger(game.cards[i].r)))
-  ) {
-    for (const side of [0, 1]) {
-      const pile = game.drawPiles[side];
-      const index = pile.findIndex((i) => Number.isInteger(game.cards[i].r));
-      if (index >= 0) game.hands[side].push(...pile.splice(index, 1));
-    }
-  }
-  game.boost = [-1, -1];
+  if (game.round > 1) resetTable(game);
   game.ended = false;
-  game.passed = game.hands.map((h) => h.length === 0);
+  game.passed = game.hands.map((h, s) => h.length === 0 && !leaderAvailable(game, s));
   if (game.passed[game.turn]) game.turn = 1 - game.turn;
   game.actor = game.local ? game.turn : 0;
   game.cover = game.local;
@@ -114,8 +112,13 @@ function beginRound(game) {
 function finishRound(game) {
   const [x, y] = game.scores.map((s) => s.sum);
   game.results = [...game.results, [x, y]];
-  if (x >= y) game.wins[0]++;
-  if (y >= x) game.wins[1]++;
+  const nilf = [0, 1].filter((s) => sideFaction(game, s) === 1);
+  game.winner = x === y ? (nilf.length === 1 ? nilf[0] : null) : Number(x < y);
+  for (const s of [0, 1]) {
+    if (game.winner === null || game.winner === s) game.wins[s]++;
+    if (game.winner === s && sideFaction(game, s) === 0)
+      game.hands[s].push(...game.drawPiles[s].splice(0, 1));
+  }
   game.ended = true;
   game.cover = false;
 }
@@ -124,13 +127,38 @@ export function matchOver(game) {
 }
 
 // Недопустимая команда возвращает прежний объект. Интерфейс не запускает эффекты повторно.
-export function reduceMatch(state, { type, id, side }) {
+function validPlay(g, s, id, action, grave = g.grave[s]) {
+  const c = g.cards[id];
+  const { row, target, revive } = action;
+  if (row !== undefined && (!Number.isInteger(row) || row < 0 || row > 2)) return false;
+  if (c.effect === 'AGILE' && row === 2) return false;
+  if (c.effect === 'UNSUMMON')
+    return (
+      targets(g, s, c.effect).includes(target) &&
+      (row === undefined || g.scores[s].groups[row].includes(target))
+    );
+  if (c.effect !== 'MEDIC') return target === undefined && revive === undefined;
+  if (target === undefined) return revive === undefined;
+  if (!grave.includes(target) || !targets(g, s, c.effect).includes(target)) return false;
+  return (
+    !revive ||
+    validPlay(
+      g,
+      s,
+      target,
+      revive,
+      grave.filter((x) => x !== target),
+    )
+  );
+}
+export function reduceMatch(state, action) {
+  const { type, id, side } = action;
   if (type === 'next') {
     if (!state.ended || matchOver(state)) return state;
-    const game = copyMatch(state),
-      [x, y] = game.results.at(-1);
+    const game = copyMatch(state);
     game.round++;
-    game.turn = x === y ? game.round % 2 : Number(x < y);
+    game.turn = game.winner ?? game.round % 2;
+    game.winner = null;
     return beginRound(game);
   }
   if (side !== state.turn || state.ended || state.passed[side]) return state;
@@ -146,8 +174,20 @@ export function reduceMatch(state, { type, id, side }) {
     game.swaps[side]++;
     return game;
   }
-  if (type === 'leader' && !leaderAvailable(state, side)) return state;
-  if (type === 'play' && !state.hands[side].includes(id)) return state;
+  if (state.chooser != null) {
+    if (type !== 'first' || side !== state.chooser || ![0, 1].includes(action.first)) return state;
+    return { ...state, chooser: null, turn: action.first, opening: action.first };
+  }
+  if (type === 'leader') {
+    const choices = targets(state, side, state.captains[side].effect);
+    if (
+      !leaderAvailable(state, side) ||
+      (action.target !== undefined && !choices.includes(action.target))
+    )
+      return state;
+  }
+  if (type === 'play' && (!state.hands[side].includes(id) || !validPlay(state, side, id, action)))
+    return state;
   if (!['leader', 'play', 'pass'].includes(type)) return state;
   const game = copyMatch(state);
   game.played[side] = true;
@@ -155,13 +195,13 @@ export function reduceMatch(state, { type, id, side }) {
   if (type === 'leader') {
     const leader = game.captains[side];
     game.command[side] = true;
-    game.boost[side] = leader.row;
-    label = leader.name + ' · ' + rows[leader.row] + ' · сбор';
+    command(game, side, action);
+    label = leader.name + ' · ' + leader.skill;
   } else if (type === 'pass') {
     game.passed[side] = true;
     label = 'Пас';
   } else {
-    place(game, side, id);
+    place(game, side, action);
     label = game.cards[id].name;
   }
   for (const s of [0, 1]) {
