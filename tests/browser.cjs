@@ -48,6 +48,11 @@ async function soundtrack(p) {
   assert.equal(await p.evaluate(() => window.track.src), '');
   await button.click();
   await p.waitForFunction(() => window.track.currentTime > 0 && window.track.loop);
+  assert.match(await p.evaluate(() => window.track.currentSrc), /\/music\/the-nightingale\.mp3$/);
+  await p.evaluate(() => {
+    window.track.currentTime = window.track.duration - 0.25;
+  });
+  await p.waitForFunction(() => !window.track.paused && window.track.currentTime < 1);
   await p.evaluate(() => (window.startTrack = window.track));
   await p.click('#go');
   await p.waitForSelector('.carrow.ready');
@@ -57,7 +62,7 @@ async function soundtrack(p) {
   assert.equal(await button.getAttribute('aria-pressed'), 'true');
   await button.click();
   await p.waitForFunction(() => window.track.paused);
-  assert.equal(await button.getAttribute('aria-pressed'), 'false');
+  await p.waitForSelector('.musicButton[aria-pressed="false"]');
   await button.click();
   await p.waitForFunction(() => !window.track.paused);
   console.log('background music lazy load, loop, continuity, pause and resume OK');

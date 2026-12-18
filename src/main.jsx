@@ -178,7 +178,7 @@ function syncMatch({ game, phase: next, ready }) {
 
 function renderLobby() {
   $('#lobby').dataset.f = preferences.faction;
-  $('#lobby').style.setProperty('--cloth', factions[preferences.faction].color);
+  document.documentElement.style.setProperty('--cloth', factions[preferences.faction].color);
   flushSync(() =>
     lobby.render(
       <Lobby

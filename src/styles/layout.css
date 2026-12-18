@@ -22,12 +22,6 @@
   font: 400 min(1.19vw, 2.1vh) var(--ui);
   color: #baa68d;
 }
-#lobby[data-f='1'] {
-  --cloth: #633d85;
-}
-#lobby[data-f='2'] {
-  --cloth: #892031;
-}
 #lobby button:not([data-toggle]) {
   font-family: var(--ui);
   color: #eee9e1;

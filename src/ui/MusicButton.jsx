@@ -11,7 +11,7 @@ export const MusicButton = memo(function MusicButton() {
   useEffect(() => {
     track ??= new Audio();
     track.loop = true;
-    track.volume = 0.35;
+    track.volume = 0.55;
     function sync() {
       setPlaying(!track.paused);
       setFailed(!!track.error);
@@ -30,7 +30,7 @@ export const MusicButton = memo(function MusicButton() {
   async function toggle() {
     if (!track.paused) return track.pause();
     setFailed(false);
-    if (!track.src || track.error) track.src = 'music/table.mp3';
+    if (!track.src || track.error) track.src = 'music/the-nightingale.mp3';
     try {
       await track.play();
     } catch (error) {
@@ -41,7 +41,7 @@ export const MusicButton = memo(function MusicButton() {
   return (
     <button
       className="musicButton"
-      title={playing ? 'Приостановить музыку' : 'Включить музыку'}
+      title={playing ? 'Приостановить · The Nightingale' : 'Включить · The Nightingale'}
       aria-label="Музыка"
       aria-pressed={playing}
       onClick={toggle}
