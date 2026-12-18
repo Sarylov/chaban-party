@@ -1,6 +1,6 @@
 import { allowedLeader } from '../game/catalog.js';
 import { factions } from '../game/factions.js';
-import { pool, starter } from '../game/roster.js';
+import { deckIssue, pool, starter } from '../game/roster.js';
 
 function read(key) {
   try {
@@ -18,48 +18,103 @@ function write(key, value) {
     return false;
   }
 }
-const settings = read('party-redux-404-v1') ?? {};
-const old = read('party-decks-v3') ?? {};
-const initial = settings.faction ?? old.faction;
+const key = 'party-redux-404-v1';
+let settings = read(key) ?? {};
+const initial = settings.faction ?? read('party-decks-v3')?.faction;
 const faction = Number.isInteger(initial) && factions[initial] ? initial : 0;
-const selected = factions.map((_, f) => {
+function chosen(f) {
   const id = settings.selected?.[f];
   return allowedLeader(id, f) ? id : 5 + f;
-});
-export const preferences = { faction, leaderIndex: selected[faction] };
-const profiles = new Map();
+}
+export const preferences = { faction, leaderIndex: chosen(faction) };
+
+// Стабильные ссылки позволяют React пропустить неизменившиеся карты.
+const reserves = new Map();
+const defaults = new Map();
+function initialKeys(f, id) {
+  if (!defaults.has(id))
+    defaults.set(
+      id,
+      starter(f, id).map((c) => c.key),
+    );
+  return defaults.get(id);
+}
+function saved(id) {
+  const keys = settings.decks?.[id];
+  return Array.isArray(keys) ? keys : null;
+}
+function validCustom(f, id) {
+  const keys = saved(id);
+  if (!keys || !allowedLeader(id, f)) return false;
+  const cards = new Set(keys);
+  if (initialKeys(f, id).length === cards.size && initialKeys(f, id).every((k) => cards.has(k)))
+    return false;
+  return !deckIssue(pool(f).filter((c) => cards.has(c.key)));
+}
+function activeKeys() {
+  const { faction: f, leaderIndex: id } = preferences;
+  return saved(id) ?? initialKeys(f, id);
+}
 
 export function roster() {
+  const active = new Set(activeKeys());
+  return pool(preferences.faction).map((card) => {
+    if (active.has(card.key)) return card;
+    if (!reserves.has(card)) reserves.set(card, { ...card, reserve: true });
+    return reserves.get(card);
+  });
+}
+
+// Старая вкладка обновляет только свою сборку и выбор в текущей фракции.
+function refresh() {
+  settings = read(key) ?? settings;
+}
+function save(keys) {
   const { faction: f, leaderIndex: id } = preferences;
-  if (!profiles.has(id)) {
-    const saved = settings.decks?.[id];
-    profiles.set(id, new Set(Array.isArray(saved) ? saved : starter(f, id).map((c) => c.key)));
+  const selected = factions.map((_, i) => (i === f ? id : chosen(i)));
+  settings = { ...settings, faction: f, selected };
+  if (keys) {
+    settings.decks = { ...settings.decks, [id]: keys };
+    if (validCustom(f, id)) settings.lastCustom = { ...settings.lastCustom, [f]: id };
   }
-  const active = profiles.get(id);
-  return pool(f).map((card) => ({ ...card, reserve: !active.has(card.key) }));
+  write(key, settings);
 }
+
 export function toggleCard(index) {
-  const cards = profiles.get(preferences.leaderIndex);
-  const key = pool(preferences.faction)[index].key;
-  if (cards.has(key)) cards.delete(key);
-  else cards.add(key);
-  savePreferences();
-}
-export function savePreferences() {
-  const { faction: f, leaderIndex: l } = preferences;
-  selected[f] = l;
-  const decks = { ...settings.decks };
-  for (const [id, keys] of profiles) decks[id] = [...keys];
-  write('party-redux-404-v1', { faction: f, selected, decks });
+  refresh();
+  const cards = new Set(activeKeys());
+  const card = pool(preferences.faction)[index];
+  if (cards.has(card.key)) cards.delete(card.key);
+  else cards.add(card.key);
+  save([...cards]);
 }
 export function resetDeck() {
-  const { faction, leaderIndex: id } = preferences;
-  profiles.set(id, new Set(starter(faction, id).map((c) => c.key)));
-  savePreferences();
+  refresh();
+  const { faction: f, leaderIndex: id } = preferences;
+  save(initialKeys(f, id));
+}
+export function changeLeader(id) {
+  refresh();
+  const { faction: f, leaderIndex: previous } = preferences;
+  if (!allowedLeader(id, f) || id === previous) return;
+  preferences.leaderIndex = id;
+  // Копируем состав только при первом выборе. Свои правки лидера всегда важнее.
+  const source = [previous, settings.lastCustom?.[f]].find((i) => validCustom(f, i));
+  save(!saved(id) && source != null ? saved(source).slice() : undefined);
 }
 export function changeFaction(f) {
   if (!factions[f] || f === preferences.faction) return;
+  refresh();
   preferences.faction = f;
-  preferences.leaderIndex = selected[f];
-  savePreferences();
+  preferences.leaderIndex = chosen(f);
+  save();
+}
+export function onDeckChange(render) {
+  window.addEventListener('storage', (event) => {
+    if (event.key !== key) return;
+    const before = activeKeys();
+    refresh();
+    const after = activeKeys();
+    if (before.length !== after.length || before.some((k, i) => k !== after[i])) render();
+  });
 }

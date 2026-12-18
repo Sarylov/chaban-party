@@ -1,8 +1,18 @@
 #lobby .gameModes {
   display: grid;
-  grid-auto-rows: 1fr;
+  grid-template-rows: repeat(2, 1fr);
   gap: 10px;
   width: 93%;
+}
+#lobby #deckIssue {
+  grid-column: 1/-1;
+  text-align: center;
+  font-size: 13px;
+  line-height: 1.3;
+}
+#lobby #deckIssue,
+#lobby .statbox .invalidStat b {
+  color: #ffad83;
 }
 #lobby .gameModes button {
   display: flex;
@@ -122,6 +132,7 @@
   #lobby .gameModes {
     grid-column: 1/-1;
     grid-row: 3;
+    grid-template-rows: auto;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     width: 100%;
     gap: 8px;

@@ -98,7 +98,7 @@ test('Казнь уничтожает всех равных, у Трисс це�
   b.field[1].push(27);
   assert.equal(play(b, 0).field[1].length, 0);
 });
-test('Превращения и перерождение открывают все 12 дополнительных форм', () => {
+test('Превращения и перерождение открывают 21 дополнительную форму', () => {
   const turned = new Set();
   for (const c of byNumber.values()) {
     if (!['MORPH', 'REBIRTH'].includes(c.effect)) continue;

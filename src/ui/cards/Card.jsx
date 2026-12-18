@@ -18,7 +18,13 @@ const Face = memo(function CardFace({ card: c, lazy = false }) {
     <div data-redux={c.id} className={'fullcard' + kind + tint}>
       <div className="picture" style={party ? { backgroundImage: pic(c) } : undefined}>
         {!party && (
-          <img src={reduxArt(c)} loading={lazy ? 'lazy' : 'eager'} draggable={false} alt="" />
+          <img
+            src={reduxArt(c, lazy)}
+            loading={lazy ? 'lazy' : 'eager'}
+            decoding="async"
+            draggable={false}
+            alt=""
+          />
         )}
         <div className="seal">
           {!special && <b>{c.n}</b>}

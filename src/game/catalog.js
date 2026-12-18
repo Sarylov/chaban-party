@@ -122,7 +122,7 @@ function card(raw, index, faction) {
     Object.assign(c, { weather, symbol, zones, cancels, art: weather < 4 ? weather : zones[0] });
   } else {
     c.art = id === 0 ? 1 : id === 1 ? 3 : 2;
-    c.symbol = id === 0 ? 'change' : id === 1 ? 'growth' : 'fire';
+    c.symbol = id === 0 ? 'change' : id === 1 ? 'growth' : effect === 'HORN' ? 'horn' : 'fire';
   }
   return c;
 }

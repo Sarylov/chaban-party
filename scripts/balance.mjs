@@ -66,7 +66,10 @@ for (const [f, clan] of factions.entries()) {
   const team = builds.filter((x) => x.f === f);
   console.log(
     clan.name,
-    rate(team[0].w + team[1].w, team[0].l + team[1].l),
+    rate(
+      team.reduce((n, x) => n + x.w, 0),
+      team.reduce((n, x) => n + x.l, 0),
+    ),
     team.map((x) => x.cap.name + ' ' + rate(x.w, x.l)).join(' / '),
   );
 }

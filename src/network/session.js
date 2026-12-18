@@ -10,8 +10,11 @@ export function startSession({ code, own, status, render, error, delay }, route)
     ack = 0,
     finishDeal = false;
   function sendDeck() {
-    const { leader, faction, cards } = own;
-    link.send({ type: 'deck', deck: { leader, faction, cards: cards.map(({ key }) => ({ key })) } });
+    const { leader, faction, cards } = players[host ? 0 : 1];
+    link.send({
+      type: 'deck',
+      deck: { leader, faction, cards: cards.map(({ key }) => ({ key })) },
+    });
   }
   function sendAction(action) {
     pending = true;
@@ -62,8 +65,9 @@ export function startSession({ code, own, status, render, error, delay }, route)
     route,
   );
   return {
-    begin() {
+    begin(finalDeck = own) {
       if (closed || !host || room || !players[1]) return;
+      players[0] = setup(finalDeck);
       sendDeck();
       publish(duel(players));
     },

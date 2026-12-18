@@ -10,7 +10,10 @@ test('После каждого хода снимок гостя совпада�
   let seed = 3412;
   const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
   for (let n = 0; n < 100; n++) {
-    const players = [n % 10, (n + 3) % 10].map((leader) => {
+    const players = [
+      n % leaders.length,
+      (n + 3 + Math.floor(n / leaders.length)) % leaders.length,
+    ].map((leader) => {
       const faction = leaders[leader].faction;
       return setup({ leader, faction, cards: starter(faction, leader) });
     });

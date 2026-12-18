@@ -16,9 +16,9 @@ function cardRects(query, key) {
     }
   return result;
 }
-function returnCard(el, from, ms = 200) {
+function returnCard(el, from, ms = 200, to = null) {
   if (!from || !el || quietMotion.matches) return;
-  const to = el.getBoundingClientRect();
+  to ??= el.getBoundingClientRect();
   if (!to.width || !to.height) return;
   const x = from.left + from.width / 2 - to.left - to.width / 2,
     y = from.top + from.height / 2 - to.top - to.height / 2;
@@ -35,18 +35,39 @@ function returnCard(el, from, ms = 200) {
     ms,
   );
 }
-const deckRects = () => cardRects('[data-toggle]', (el) => el.dataset.toggle);
+// Видимость отслеживает браузер. На прокрутке не вызываем setState.
+const visibleTiles = new Set();
+const observer = new IntersectionObserver((entries) => {
+  for (const { isIntersecting, target } of entries) {
+    if (isIntersecting && target.isConnected) visibleTiles.add(target);
+    else visibleTiles.delete(target);
+  }
+});
+export function watchTile(el) {
+  observer.observe(el);
+  return () => {
+    observer.unobserve(el);
+    visibleTiles.delete(el);
+  };
+}
+function deckRects() {
+  const before = new Map();
+  if (!quietMotion.matches)
+    for (const el of visibleTiles) before.set(el.dataset.toggle, [el, el.getBoundingClientRect()]);
+  return before;
+}
 function arrangeDeck(old, id) {
   const moved = $('[data-toggle="' + id + '"]');
   moved?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   if (quietMotion.matches) return;
-  for (const el of $$('[data-toggle]')) {
-    if (el === moved) continue;
-    const r = old.get(el.dataset.toggle);
-    if (r && Math.abs(r.top - el.getBoundingClientRect().top) < r.height * 1.3)
-      returnCard(el.querySelector('.fullcard'), r);
+  const shifts = [];
+  for (const [el, rect] of old.values()) {
+    if (!el.isConnected) continue;
+    const to = el.getBoundingClientRect();
+    if (Math.abs(rect.top - to.top) < rect.height * 1.3) shifts.push([el, rect, to]);
   }
-  const from = dropStart || old.get(String(id));
+  for (const [el, rect, to] of shifts) returnCard(el.querySelector('.fullcard'), rect, 210, to);
+  const from = dropStart || old.get(String(id))?.[1];
   if (!from || !moved) return;
   // Перелёт поверх границ двух прокручиваемых колонок.
   const fly = moved.cloneNode(true),
@@ -70,14 +91,13 @@ function arrangeDeck(old, id) {
   moved.style.opacity = '0';
   moved.parentElement.style.zIndex = '2';
   const finish = () => {
+    moved.onpointerdown = null;
+    path.onfinish = path.oncancel = null;
     fly.remove();
     moved.style.opacity = '';
     moved.parentElement.style.zIndex = '';
   };
-  moved.onpointerdown = () => {
-    finish();
-    moved.onpointerdown = null;
-  };
+  moved.onpointerdown = finish;
   path.onfinish = path.oncancel = finish;
 }
 const scoreQuery = '.total,.laneScore,.handCount,.state';

@@ -26,6 +26,7 @@ export function enableDrag({ getMatch, moveCard, act, hideHint }) {
     const source = e.target.closest(selector);
     if (!source || $('#modal').open) return;
     const deck = source.hasAttribute('data-toggle');
+    if (deck && e.pointerType === 'touch') return;
     const id = Number(deck ? source.dataset.toggle : source.dataset.id);
     const match = getMatch();
     if (deck ? match : !playable(id)) return;
@@ -136,8 +137,7 @@ export function enableDrag({ getMatch, moveCard, act, hideHint }) {
   document.addEventListener('pointerup', (e) => release(e, true));
   for (const type of ['pointercancel', 'lostpointercapture'])
     document.addEventListener(type, (e) => release(e));
-  for (const type of ['blur', 'resize', 'pagehide'])
-    window.addEventListener(type, () => release());
+  for (const type of ['blur', 'resize', 'pagehide']) window.addEventListener(type, () => release());
   document.addEventListener(
     'keydown',
     (e) => {

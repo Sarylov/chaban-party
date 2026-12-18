@@ -141,7 +141,7 @@
   font-size: 0.92em;
 }
 #modal.leaderPicker {
-  width: min(94vw, 560px);
+  width: min(94vw, 640px);
 }
 .leaderPicker .content {
   padding: clamp(10px, 2.1vmin, 22px);
@@ -162,7 +162,7 @@
 .leaderList button {
   display: grid;
   align-items: center;
-  grid-template-columns: clamp(44px, 7vh, 65px) 1fr;
+  grid-template-columns: clamp(40px, 6.25vh, 58px) 1fr;
   gap: 15px;
 }
 .leaderList button:hover,

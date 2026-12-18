@@ -2,7 +2,7 @@ import { catalogByKey, deckIssue } from './roster.js';
 
 // Соперник выбирает состав колоды. Данные карт берём из локального каталога.
 export function validate(list, faction) {
-  if (!Array.isArray(list) || list.length > 64) throw Error('Неверная колода.');
+  if (!Array.isArray(list) || list.length > catalogByKey.size) throw Error('Неверная колода.');
   const seen = new Set();
   const deck = list.map((item) => {
     const base = catalogByKey.get(item?.key);

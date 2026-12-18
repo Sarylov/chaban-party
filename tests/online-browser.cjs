@@ -24,18 +24,43 @@ async function run(browser, url) {
   await host.click('#online');
   const link = await host.inputValue('#roomLink');
   assert.match(new URL(link).hash, /^#room=[A-Za-z0-9_-]{87}$/);
-  await guest.goto(link);
+  await host.click('#editRoomDeck');
+  await host.click('#bank [data-toggle]');
+  await host.click('#roomDetails');
+  assert.equal(await host.inputValue('#roomLink'), link);
+  await host.keyboard.press('Escape');
+  await guest.goto(url);
   await guest.click('#clan');
   await guest.click('[data-faction="1"]');
   await guest.waitForSelector('#activeDeck .exclusive');
   await guest.click('#boss');
   await guest.click('[data-captain="4"]');
   await guest.click('#bank [data-toggle]');
+  const deck = () =>
+    guest
+      .locator('#activeDeck .fullcard')
+      .evaluateAll((list) => list.map((card) => card.dataset.redux));
+  const previous = await deck();
+  await guest.goto(link);
+  await guest.waitForSelector('#cancelInvite');
+  assert.deepEqual(await deck(), previous);
+  assert.match(await guest.innerText('#boss'), /Ян Кальвейт/);
   assert.equal(await guest.locator('[data-edit]').count(), 0);
   await guest.click('#go');
   await guest.click('#joinRoom');
+  await host.waitForSelector('#go:enabled');
+  assert.equal(await host.innerText('#go'), 'Начать партию');
+  await host.click('#roomDetails');
   await host.waitForSelector('#startRoom');
+  assert.match(await host.innerText('.roomSeats'), /Фольтест.*27/);
   assert.match(await host.innerText('.roomSeats'), /Нильфгаард.*Ян Кальвейт.*27/);
+  await host.click('#editRoomDeck');
+  await host.click('#activeDeck [data-toggle]:has(.seal b)');
+  await host.click('#activeDeck [data-toggle]:has(.seal b)');
+  assert.equal(await host.isDisabled('#go'), true);
+  await host.click('#bank [data-toggle]:has(.seal b)');
+  await host.click('#bank [data-toggle]:has(.seal b)');
+  await host.click('#roomDetails');
   await host.click('#startRoom');
   for (const page of [host, guest]) await page.waitForSelector('.carrow.ready');
   assert.equal(await host.locator('.handcard').count(), 10);
@@ -46,6 +71,9 @@ async function run(browser, url) {
   await host.click('#done');
   await host.waitForSelector('#pass:enabled');
   await guest.waitForSelector('#modal:not([open])', { state: 'attached' });
+  await guest.click('[data-pile="0"]');
+  assert.match(await guest.innerText('#modal'), /из 27/);
+  await guest.click('#close');
   await host.click('.team0 .lane.target', { position: { x: 12, y: 12 } });
   await guest.waitForSelector('#pass:enabled');
   assert.equal(await guest.locator('.lane.frost').count(), 2);
@@ -83,7 +111,7 @@ async function run(browser, url) {
   await guest.waitForSelector('#roomError');
   await guest.click('#backDeck');
   assert.equal(await guest.locator('#activeDeck [data-toggle]').count(), 27);
-  assert.equal(await host.locator('#activeDeck [data-toggle]').count(), 26);
+  assert.equal(await host.locator('#activeDeck [data-toggle]').count(), 27);
   assert.deepEqual(errors, []);
   console.log(
     'Online OK: individual decks, leaders, swaps, weather, turns, results, rematch, exit',

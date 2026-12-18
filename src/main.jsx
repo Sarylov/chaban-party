@@ -13,14 +13,15 @@ import {
   resetDeck,
   changeFaction,
   preferences,
-  savePreferences,
+  changeLeader,
+  onDeckChange,
 } from './browser/storage.js';
 import { tone } from './browser/sound.js';
 import { enableDrag } from './browser/drag.js';
 import { enableKeyboard } from './browser/keyboard.js';
 import { boardRects, settleBoard, deckRects, arrangeDeck } from './browser/motion.js';
 import { hideHint, showHint } from './ui/cards/hints.js';
-import { chooseAction, chooseFirst } from './ui/dialogs/choices.js';
+import { chooseAction, chooseFirst, showPeek } from './ui/dialogs/choices.js';
 import { closePopup } from './ui/dialogs/modal.js';
 import { showRules } from './ui/dialogs/help.js';
 import { chooseLeader, commander } from './ui/dialogs/leaderDialogs.js';
@@ -31,7 +32,7 @@ import { Lobby } from './ui/Lobby.jsx';
 import { Table } from './ui/Table.jsx';
 import { setup } from './network/duel.js';
 import { startSession } from './network/session.js';
-import { showRoom, roomError, waitForFriend } from './ui/dialogs/Room.jsx';
+import { showRoom, roomError, roomUrl, waitForFriend } from './ui/dialogs/Room.jsx';
 
 const lobby = createRoot($('#lobby'));
 const board = createRoot($('#board'));
@@ -40,7 +41,9 @@ let match = null,
   selected = null,
   botTimer;
 const rules = () => showRules(preferences.faction);
-let invitation = new URLSearchParams(location.hash.slice(1)).get('room');
+const roomCode = () => new URLSearchParams(location.hash.slice(1)).get('room');
+let invitation = roomCode();
+let waitingRoom = null;
 let session = null,
   phase = null,
   dealIndex = 0;
@@ -53,30 +56,65 @@ function forgetInvite() {
 function leaveNetwork() {
   session?.close();
   session = null;
+  waitingRoom = null;
   phase = null;
   dealIndex = 0;
   $('#notice').hidden = true;
 }
 
-function openRoom() {
-  const code = invitation;
-  const own = setup({
+function currentDeck() {
+  return {
     cards: roster().filter((card) => !card.reserve),
     leader: preferences.leaderIndex,
     faction: preferences.faction,
-  });
-  const status = showRoom({
-    host: code === null,
-    own,
-    join: connect,
-    begin: () => session?.begin(),
-    cancel() {
-      leaveNetwork();
-      closePopup();
-    },
-  });
+  };
+}
+
+function openRoom() {
+  const code = invitation;
+  const host = code === null;
+  const state = { step: host ? 'opening' : 'confirm' };
+  let update;
+  function begin() {
+    const deck = currentDeck();
+    if (!deckIssue(deck.cards)) session?.begin(deck);
+  }
+  function edit() {
+    update = null;
+    closePopup();
+    renderLobby();
+  }
+  function show() {
+    update = showRoom({
+      host,
+      join: connect,
+      begin,
+      edit,
+      cancel() {
+        leaveNetwork();
+        closePopup();
+        renderLobby();
+      },
+    });
+    refresh();
+  }
+  function refresh() {
+    if (update) {
+      const own = currentDeck();
+      update({ ...state, own, issue: deckIssue(own.cards) });
+    } else renderLobby();
+  }
+  function status(step, value) {
+    state.step = step;
+    if (step === 'invite') state.link = roomUrl(value);
+    if (step === 'ready') state.other = value;
+    refresh();
+  }
   function connect() {
     if (session) return;
+    const deck = currentDeck();
+    if (deckIssue(deck.cards)) return edit();
+    const own = setup(deck);
     status('opening');
     session = startSession({
       code,
@@ -91,12 +129,18 @@ function openRoom() {
       error(message) {
         const canRetry = !match;
         leaveNetwork();
-        roomError(message, canRetry ? openRoom : null, enterLobby);
+        if (canRetry) renderLobby();
+        roomError(
+          message,
+          canRetry && !deckIssue(currentDeck().cards) ? openRoom : null,
+          enterLobby,
+        );
       },
     });
   }
-  if (code === null) connect();
-  else status('confirm');
+  if (host) waitingRoom = { state, begin, show, refresh };
+  show();
+  if (host) connect();
 }
 
 function syncMatch({ game, phase: next, ready }) {
@@ -105,6 +149,7 @@ function syncMatch({ game, phase: next, ready }) {
   const side = game.actor;
   const changedRound = old?.round !== game.round;
   if (!old) {
+    waitingRoom = null;
     forgetInvite();
     showBoard();
   }
@@ -139,7 +184,11 @@ function renderLobby() {
       <Lobby
         items={roster()}
         faction={preferences.faction}
-        changeFaction={changeFaction}
+        changeFaction={(f) => {
+          if (preferences.faction === f) return;
+          changeFaction(f);
+          renderLobby();
+        }}
         boss={leaders[preferences.leaderIndex]}
         moveCard={moveCard}
         reset={() => {
@@ -148,6 +197,7 @@ function renderLobby() {
             renderLobby();
           }
         }}
+        waitingRoom={waitingRoom}
         invite={invitation !== null}
         online={openRoom}
         cancelInvite={() => {
@@ -158,8 +208,9 @@ function renderLobby() {
         showRules={rules}
         chooseLeader={() =>
           chooseLeader(preferences.faction, preferences.leaderIndex, (id) => {
-            preferences.leaderIndex = id;
-            savePreferences();
+            if (preferences.leaderIndex === id) return;
+            changeLeader(id);
+            renderLobby();
           })
         }
       />,
@@ -199,8 +250,7 @@ function launch() {
   if (deckIssue(cards)) return;
   showBoard();
   const opponent =
-    (preferences.faction + 1 + Math.floor(Math.random() * (factions.length - 1))) %
-    factions.length;
+    (preferences.faction + 1 + Math.floor(Math.random() * (factions.length - 1))) % factions.length;
   const options = leaders.map((l, i) => (l.faction === opponent ? i : -1)).filter((i) => i >= 0);
   const botLeader = options[Math.floor(Math.random() * options.length)];
   const botDeck = starter(opponent, botLeader);
@@ -229,8 +279,7 @@ function viewHand(id, change = false) {
   const list = hands[actor],
     start = list.indexOf(id);
   if (start < 0) return;
-  const canPlay =
-    !change && !match.pending && turn === actor && !cover && !ended && !passed[actor];
+  const canPlay = !change && !match.pending && turn === actor && !cover && !ended && !passed[actor];
   openViewer({
     cards,
     list,
@@ -304,6 +353,7 @@ function showTurn() {
   clearTimeout(botTimer);
   selected = match.ended ? null : (match.hands[match.actor][0] ?? null);
   renderBoard();
+  if (match.peek?.side === match.actor && !match.ended) showPeek(match);
   if (match.chooser != null) {
     chooseFirst(match, dispatch);
     return;
@@ -326,8 +376,9 @@ const actions = {
   inspectDeck: (side) => inspectDeck(match, side),
   historyView: () => historyView(match.log),
 };
-$('#modal').addEventListener('close', () => {
-  if (!match) renderLobby();
+onDeckChange(() => {
+  if (waitingRoom) waitingRoom.refresh();
+  else if (!match && !session) renderLobby();
 });
 enableDrag({ getMatch: () => match, moveCard, act: actions.play, hideHint });
 enableKeyboard({
@@ -340,6 +391,11 @@ enableKeyboard({
 });
 flushSync(() => settings.render(<Settings enterLobby={enterLobby} showRules={rules} />));
 enterLobby(true);
+window.addEventListener('hashchange', () => {
+  if (match || session || $('#modal').open) return;
+  invitation = roomCode();
+  renderLobby();
+});
 window.addEventListener('pagehide', () => {
   if (session) enterLobby();
 });

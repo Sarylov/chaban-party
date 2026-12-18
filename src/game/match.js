@@ -1,6 +1,6 @@
 import { isWeather, rows } from './catalog.js';
 import { deckIssue } from './roster.js';
-import { sideFaction } from './factions.js';
+import { sideFaction, blocked, globalPower, hasPower } from './factions.js';
 import { resetTable, place, command, targets } from './effects.js';
 import { evaluate } from './scoring.js';
 
@@ -14,11 +14,30 @@ export function acceptsCard(card, side, row, actor) {
   );
 }
 export function leaderAvailable(game, side) {
+  const { effect, passive } = game.captains[side];
+  if (passive || blocked(game, side) || game.command[side]) return false;
+  if (effect === 'CP_VIEW_3_ENEMY_CARDS') return game.hands[1 - side].length > 0;
+  if (effect === 'CP_BIN2_PICK1')
+    return game.hands[side].length >= 2 && game.drawPiles[side].length > 0;
+  if (effect.startsWith('CP_PICK_') || effect.startsWith('CP_RESURECT_'))
+    return targets(game, side, effect).length > 0;
+  return true;
+}
+
+function validCommand(game, side, { target, discard }) {
+  if (!leaderAvailable(game, side)) return false;
   const { effect } = game.captains[side];
-  return (
-    !game.command[side] &&
-    (!effect.startsWith('CP_PICK_') || targets(game, side, effect).length > 0)
-  );
+  if (effect === 'CP_BIN2_PICK1') {
+    if (
+      !Array.isArray(discard) ||
+      discard.length !== 2 ||
+      discard[0] === discard[1] ||
+      !discard.every((id) => game.hands[side].includes(id))
+    )
+      return false;
+  } else if (discard !== undefined) return false;
+  if (target !== undefined) return targets(game, side, effect).includes(target);
+  return effect !== 'CP_BIN2_PICK1' && !effect.startsWith('CP_RESURECT_');
 }
 export function remainingSwaps(state) {
   const s = state.actor;
@@ -48,7 +67,9 @@ export function createMatch(
     throw Error('Для партии нужно не меньше 12 карт');
   // В сетевой игре у каждой колоды свой диапазон идентификаторов, даже при совпадении имён.
   const drawPiles = [shuffledIds(first, random), shuffledIds(second, random, first.length)];
-  const hands = drawPiles.map((pile, s) => pile.splice(0, 10));
+  const hands = drawPiles.map((pile, s) =>
+    pile.splice(0, hasPower({ captains }, s, 'CP_11TH_CARD') ? 12 : 10),
+  );
   const game = {
     cards: first.concat(second),
     deckSizes: [first.length, second.length],
@@ -67,6 +88,8 @@ export function createMatch(
     variants: {},
     positions: {},
     growth: [[], []],
+    horns: [[], []],
+    transfers: [null, null],
     fronts: [],
     seed: Math.floor(random() * 4294967296),
     grave: [[], []],
@@ -89,6 +112,8 @@ function copyMatch(state) {
     positions: { ...state.positions },
     variants: { ...state.variants },
     fronts: state.fronts.slice(),
+    horns: state.horns.map((r) => r.slice()),
+    transfers: state.transfers.slice(),
     growth: state.growth.map((r) => r.slice()),
     climate: new Map(state.climate),
   };
@@ -96,6 +121,7 @@ function copyMatch(state) {
     next[key] = state[key].map((ids) => ids.slice());
   for (const key of ['passed', 'command', 'swaps', 'wins', 'played'])
     next[key] = state[key].slice();
+  delete next.peek;
   return next;
 }
 function beginRound(game) {
@@ -139,6 +165,7 @@ function validPlay(g, s, id, action, grave = g.grave[s]) {
     );
   if (c.effect !== 'MEDIC') return target === undefined && revive === undefined;
   if (target === undefined) return revive === undefined;
+  if (globalPower(g, 'EFFECT_RANDOM_RESSURECT')) return false;
   if (!grave.includes(target) || !targets(g, s, c.effect).includes(target)) return false;
   return (
     !revive ||
@@ -178,14 +205,7 @@ export function reduceMatch(state, action) {
     if (type !== 'first' || side !== state.chooser || ![0, 1].includes(action.first)) return state;
     return { ...state, chooser: null, turn: action.first, opening: action.first };
   }
-  if (type === 'leader') {
-    const choices = targets(state, side, state.captains[side].effect);
-    if (
-      !leaderAvailable(state, side) ||
-      (action.target !== undefined && !choices.includes(action.target))
-    )
-      return state;
-  }
+  if (type === 'leader' && !validCommand(state, side, action)) return state;
   if (type === 'play' && (!state.hands[side].includes(id) || !validPlay(state, side, id, action)))
     return state;
   if (!['leader', 'play', 'pass'].includes(type)) return state;

@@ -4,26 +4,27 @@ import { memo } from 'react';
 import { $ } from '../browser/dom.js';
 import { popup } from './dialogs/modal.js';
 import { Icon } from './cards/Card.jsx';
-import { factions, sideFaction } from '../game/factions.js';
+import { factions, sideFaction, blocked } from '../game/factions.js';
 import { rows, isHero, isSpecial, forecasts } from '../game/catalog.js';
 import { icons, skillIcons, pic, portrait } from './cards/presentation.js';
 import { hideHint, showHint } from './cards/hints.js';
 import { tone } from '../browser/sound.js';
 import { acceptsCard, playerName } from '../game/match.js';
 
-function Station({ side: s, info, match, actions }) {
+const Station = memo(function Station({ side: s, info, match, actions }) {
   const { actor, captains, wins, hands, passed, command } = match;
   const { commander, inspectDeck } = actions;
   const faction = sideFaction(match, s);
   const position = s === actor ? 'bottom' : 'topside',
     c = captains[s],
+    cancelled = blocked(match, s),
     remaining = 2 - wins[1 - s],
     count = hands[s].length;
   const status = passed[s] ? 'Пас' : '';
   return (
     <div className={'station ' + position} role="group" aria-label={playerName(match, s)}>
       <button
-        className={'leader ' + position + (command[s] ? ' spent' : '')}
+        className={'leader ' + position + (cancelled || command[s] ? ' spent' : '')}
         data-leader={s}
         onClick={() => commander(s)}
         title={
@@ -34,12 +35,12 @@ function Station({ side: s, info, match, actions }) {
           c.name +
           ' · ' +
           c.description +
-          (command[s] ? ' Уже применено.' : '')
+          (cancelled ? ' Умение отменено.' : command[s] ? ' Уже применено.' : '')
         }
         aria-label={'Лидер · ' + playerName(match, s)}
       >
-        <span style={{ backgroundImage: pic(c) }} />
-        <b>{command[s] ? '✓' : '♛'}</b>
+        <span style={{ backgroundImage: pic(c, true) }} />
+        <b>{cancelled ? '×' : command[s] ? '✓' : '♛'}</b>
       </button>
       <span className="playerName">{playerName(match, s)}</span>
       <strong
@@ -74,7 +75,7 @@ function Station({ side: s, info, match, actions }) {
       {status && <small className="teamNote">{status}</small>}
     </div>
   );
-}
+});
 const MiniCard = memo(function MiniCard({ id, card: c, chosen, side = -1, value, actions }) {
   const { selectCard, zoom } = actions;
   const hand = side === -1,
@@ -119,7 +120,7 @@ const MiniCard = memo(function MiniCard({ id, card: c, chosen, side = -1, value,
         c.name + (weather ? ' · Особая карта' : ' ' + n + ' ' + rows[c.r] + ' · ' + c.title)
       }
       title={hand ? undefined : c.name + ' · ' + rows[c.r] + ' · ' + c.title}
-      style={{ backgroundImage: pic(c) }}
+      style={{ backgroundImage: pic(c, true) }}
     >
       {weather ? (
         <b className="weatherBadge">
@@ -144,11 +145,13 @@ const MiniCard = memo(function MiniCard({ id, card: c, chosen, side = -1, value,
     </button>
   );
 });
-function Lane({ r, side: s, info, active, match, actions, selected }) {
-  const { cards, climate, actor } = match;
-  const ok = active && acceptsCard(cards[selected], s, r, actor),
+const Lane = memo(function Lane({ r, side: s, info, match, actions, selected }) {
+  const { cards, climate } = match;
+  const ok = selected != null,
     frost = climate.has(r),
-    buff = match.growth[s].includes(r);
+    horn = match.horns[s].includes(r),
+    growth = match.growth[s].includes(r),
+    buff = growth || horn;
   return (
     <div
       data-side={s}
@@ -160,12 +163,16 @@ function Lane({ r, side: s, info, active, match, actions, selected }) {
       title={ok ? 'Сыграть выбранную карту' : undefined}
       onClick={ok ? () => actions.play(selected, r) : undefined}
     >
-      <div className="laneName" title={rows[r] + (buff ? ' · Процветание' : '')}>
+      <div
+        className="laneName"
+        title={rows[r] + (growth ? ' · Процветание' : '') + (horn ? ' · Рог' : '')}
+      >
         <Icon id={icons[r]} />
         <span>{rows[r]}</span>
         {buff && (
           <b className="multiplier">
-            <Icon id="growth" />
+            {growth && <Icon id="growth" />}
+            {horn && <Icon id="horn" />}
           </b>
         )}
       </div>
@@ -189,13 +196,23 @@ function Lane({ r, side: s, info, active, match, actions, selected }) {
       <b className={'laneScore' + (info.totals[r] >= 100 ? ' triple' : '')}>{info.totals[r]}</b>
     </div>
   );
-}
-function Team({ side, info, active, top, ...props }) {
+});
+function Team({ side, info, active, top, match, actions, selected }) {
   return (
     <div className={'team team' + side}>
       <div className="lanes">
         {(top ? [2, 1, 0] : [0, 1, 2]).map((r) => (
-          <Lane {...props} key={r} r={r} side={side} info={info} active={active} />
+          <Lane
+            key={r}
+            r={r}
+            side={side}
+            info={info}
+            match={match}
+            actions={actions}
+            selected={
+              active && acceptsCard(match.cards[selected], side, r, match.actor) ? selected : null
+            }
+          />
         ))}
       </div>
     </div>

@@ -1,3 +1,5 @@
+import { memo } from 'react';
+import { watchTile } from '../browser/motion.js';
 import { Face, Icon } from './cards/Card.jsx';
 import { factions } from '../game/factions.js';
 import { chooseFaction, Crest } from './dialogs/Factions.jsx';
@@ -6,6 +8,36 @@ import { isSpecial, rows, describe } from '../game/catalog.js';
 import { icons, party, pic, portrait } from './cards/presentation.js';
 import { popup } from './dialogs/modal.js';
 import { showDeckGuide } from './dialogs/help.js';
+
+const Tile = memo(function Tile({ c, i, moveCard, reserve }) {
+  const weather = isSpecial(c);
+  return (
+    <div className="tile">
+      <button
+        ref={watchTile}
+        data-toggle={i}
+        data-weather={c.weather}
+        onClick={() => moveCard(i)}
+        title={c.name + ' · ' + (weather ? c.description : c.title + ' — ' + describe(c))}
+        aria-label={c.name + (reserve ? ' в колоду' : ' в коллекцию')}
+      >
+        <Face card={c} lazy />
+      </button>
+      {c.faction !== undefined && (
+        <button
+          className="exclusive"
+          aria-label={'Способность · ' + c.name}
+          title={factions[c.faction].name + ' · ' + c.title + ' · ' + c.description}
+          onClick={() =>
+            popup(factions[c.faction].name, '<div class="single">' + portrait(c) + '</div>')
+          }
+        >
+          <Crest faction={c.faction} />
+        </button>
+      )}
+    </div>
+  );
+});
 
 function CardPool({ reserve, items, moveCard }) {
   const ids = items.map((_, i) => i).filter((i) => !!items[i].reserve === reserve);
@@ -23,35 +55,9 @@ function CardPool({ reserve, items, moveCard }) {
               : 'Нажимайте на карты слева, чтобы добавить их в колоду.'}
           </div>
         )}
-        {ids.map((i) => {
-          const c = items[i],
-            weather = isSpecial(c);
-          return (
-            <div className="tile" key={i}>
-              <button
-                data-toggle={i}
-                data-weather={c.weather}
-                onClick={() => moveCard(i)}
-                title={c.name + ' · ' + (weather ? c.description : c.title + ' — ' + describe(c))}
-                aria-label={c.name + (reserve ? ' в колоду' : ' в коллекцию')}
-              >
-                <Face card={c} lazy />
-              </button>
-              {c.faction !== undefined && (
-                <button
-                  className="exclusive"
-                  aria-label={'Способность · ' + c.name}
-                  title={factions[c.faction].name + ' · ' + c.title + ' · ' + c.description}
-                  onClick={() =>
-                    popup(factions[c.faction].name, '<div class="single">' + portrait(c) + '</div>')
-                  }
-                >
-                  <Crest faction={c.faction} />
-                </button>
-              )}
-            </div>
-          );
-        })}
+        {ids.map((i) => (
+          <Tile key={i} c={items[i]} i={i} moveCard={moveCard} reserve={reserve} />
+        ))}
       </div>
     </div>
   );
@@ -67,17 +73,20 @@ export function Lobby({
   chooseLeader,
   showRules,
   invite,
+  waitingRoom,
   online,
   cancelInvite,
 }) {
+  const ready = waitingRoom?.state.step === 'ready';
   const otherEdition = party ? '../' : './party/';
   const deck = items.filter((c) => !c.reserve),
-    count = deck.length,
+    special = deck.filter(isSpecial).length,
+    units = deck.length - special,
     issue = deckIssue(deck);
   const stats = [
-    ['Отряды', count - deck.filter(isSpecial).length + ' / 22', 'cards'],
+    ['Отряды', units + ' / 22', 'cards', units < 22],
     ...rows.map((n, r) => [n, deck.filter((c) => c.r === r).length, icons[r]]),
-    ['Особые', deck.filter(isSpecial).length, 'cloud'],
+    ['Особые', special + ' / 10', 'cloud', special > 10],
     ['Общая сила', deck.reduce((v, c) => v + c.n, 0), 'star'],
   ];
   return (
@@ -87,13 +96,18 @@ export function Lobby({
           <Icon id="cards" />
           {document.title}
         </h1>
-        {!invite && (
-          <a className="editionLink" href={otherEdition + (location.protocol === 'file:' ? 'index.html' : '')}>
+        {!invite && !waitingRoom && (
+          <a
+            className="editionLink"
+            href={otherEdition + (location.protocol === 'file:' ? 'index.html' : '')}
+          >
             {party ? 'Гвинт' : 'Чабан Пати'} <span aria-hidden="true">↗</span>
           </a>
         )}
         {invite && (
-          <p className="inviteHint">Вас пригласили в игру. Выберите свою колоду и лидера.</p>
+          <p className="inviteHint">
+            Выберите колоду и лидера. Если сборки нет, откройте ссылку в браузере, где её собирали.
+          </p>
         )}
       </div>
       <CardPool key={'bank' + faction} reserve items={items} moveCard={moveCard} />
@@ -114,16 +128,13 @@ export function Lobby({
           aria-label={'Выбрать лидера · ' + boss.name}
         >
           <b className="leaderLabel">Лидер</b>
-          <span
-            className="leaderArt"
-            style={{ backgroundImage: pic(boss) }}
-          />
+          <span className="leaderArt" style={{ backgroundImage: pic(boss, true) }} />
           <span>{boss.name} ▾</span>
           <small>{boss.skill}</small>
         </button>
         <div className="statbox">
-          {stats.map(([n, v, k]) => (
-            <div key={n}>
+          {stats.map(([n, v, k, invalid]) => (
+            <div key={n} className={invalid ? 'invalidStat' : undefined}>
               {n}
               <b>
                 <Icon id={k} />
@@ -133,17 +144,45 @@ export function Lobby({
           ))}
         </div>
         <div className="gameModes">
-          <button id="go" disabled={!!issue} onClick={invite ? online : launch}>
-            {issue ? issue : invite ? 'Войти в игру' : 'С ботом'}
+          <button
+            id="go"
+            disabled={!!issue || (!!waitingRoom && !ready)}
+            aria-live="polite"
+            aria-describedby={issue ? 'deckIssue' : undefined}
+            onClick={waitingRoom ? waitingRoom.begin : invite ? online : launch}
+          >
+            {waitingRoom
+              ? ready
+                ? 'Начать партию'
+                : 'Ждём друга…'
+              : invite
+                ? 'Войти в игру'
+                : 'С ботом'}
           </button>
-          {invite ? (
+          {waitingRoom ? (
+            <button id="roomDetails" onClick={waitingRoom.show}>
+              <Icon id="friends" />
+              {ready ? 'Друг готов' : 'Комната'}
+            </button>
+          ) : invite ? (
             <button id="cancelInvite" onClick={cancelInvite}>
               Отказаться
             </button>
           ) : (
-            <button id="online" disabled={!!issue} onClick={online}>
+            <button
+              id="online"
+              disabled={!!issue}
+              aria-describedby={issue ? 'deckIssue' : undefined}
+              onClick={online}
+            >
               <Icon id="friends" />С другом
             </button>
+          )}
+          {issue && (
+            <div role="status" id="deckIssue">
+              {units < 22 && <div>Не хватает отрядов · {22 - units}</div>}
+              {special > 10 && <div>Уберите особые карты · {special - 10}</div>}
+            </div>
           )}
         </div>
       </div>

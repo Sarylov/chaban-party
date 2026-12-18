@@ -27,7 +27,7 @@ export function chooseFaction(chosen, select) {
           key={name}
           data-faction={f}
           aria-pressed={f === chosen}
-          style={{ '--cloth': color, '--art': pic(factionLeaders[f]) }}
+          style={{ '--cloth': color, '--art': pic(factionLeaders[f], true) }}
           onClick={() => {
             select(f);
             closePopup();
@@ -46,7 +46,7 @@ export function chooseFaction(chosen, select) {
               {specials[f].slice(0, 3).map((c) => (
                 <span
                   key={c.key}
-                  style={{ backgroundImage: pic(c) }}
+                  style={{ backgroundImage: pic(c, true) }}
                   title={c.name + ' · ' + c.description}
                   aria-label={c.name}
                 />
@@ -55,7 +55,7 @@ export function chooseFaction(chosen, select) {
           </span>
         </button>
       ))}
-      <p>У каждой фракции два лидера. Состав колоды сохраняется отдельно для каждого.</p>
+      <p>У каждой фракции пять лидеров. Состав колоды сохраняется отдельно для каждого.</p>
     </>,
   );
 }

@@ -59,7 +59,7 @@ function Invitation({ url }) {
     </div>
   );
 }
-function Room({ host, own, step, link, other, join, begin, cancel }) {
+function Room({ host, own, step, link, other, join, begin, cancel, edit, issue }) {
   const messages = {
     confirm: 'Проверьте колоду перед входом.',
     opening: host ? 'Создаём комнату…' : 'Подключаемся к другу…',
@@ -67,7 +67,7 @@ function Room({ host, own, step, link, other, join, begin, cancel }) {
     connected: host
       ? 'Друг подключился. Получаем колоду…'
       : 'Передаём колоду и ждём старта партии…',
-    ready: 'Друг готов. Можно начинать!',
+    ready: issue || 'Друг готов. Можно начинать!',
   };
   return (
     <div className="roomBody">
@@ -91,8 +91,13 @@ function Room({ host, own, step, link, other, join, begin, cancel }) {
         </button>
       )}
       {step === 'ready' && (
-        <button className="gold" id="startRoom" onClick={begin}>
+        <button className="gold" id="startRoom" disabled={!!issue} onClick={begin}>
           Начать партию
+        </button>
+      )}
+      {host && (
+        <button id="editRoomDeck" className="outline" onClick={edit}>
+          Изменить колоду
         </button>
       )}
       <button id="cancelRoom" className="outline" onClick={cancel}>
@@ -108,22 +113,19 @@ export function showRoom(props) {
   modal.className = 'roomModal';
   modal.oncancel = (e) => {
     e.preventDefault();
-    props.cancel();
+    if (props.host) props.edit();
+    else props.cancel();
   };
   const root = createRoot($('#roomBody'));
   mountDialog(() => root.unmount());
-  let link;
-  return (step, value) => {
-    if (step === 'invite') {
-      const site = 'https://gwint.jalsan.ru/' + (party ? 'party/' : '');
-      const url = new URL(location.protocol === 'file:' ? site : location.href);
-      url.hash = 'room=' + value;
-      link = url.href;
-    }
-    root.render(
-      <Room {...props} step={step} link={link} other={step === 'ready' ? value : null} />,
-    );
-  };
+  return (state) => root.render(<Room {...props} {...state} />);
+}
+
+export function roomUrl(code) {
+  const site = 'https://gwint.jalsan.ru/' + (party ? 'party/' : '');
+  const url = new URL(location.protocol === 'file:' ? site : location.href);
+  url.hash = 'room=' + code;
+  return url.href;
 }
 
 export function waitForFriend(leave) {

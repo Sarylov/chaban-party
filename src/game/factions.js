@@ -2,13 +2,32 @@ import { clans } from './units.js';
 import { factionRules } from './redux/rules.js';
 
 const badges = [
-  ['Королевства Севера', '#234d91', 'tower', 14, 24],
-  ['Нильфгаард', '#633d85', 'sun', 25, 30],
-  ['Скоя’таэли', '#892031', 'bow', 22, 31],
-  ['Чудовища', '#355f49', 'fire', 29, 19],
-  ['Скеллиге', '#206676', 'guard', 27, 33],
+  ['Королевства Севера', '#234d91', 'tower', 14, 24, 33, 2, 10],
+  ['Нильфгаард', '#633d85', 'sun', 25, 30, 19, 14, 27],
+  ['Скоя’таэли', '#892031', 'bow', 22, 31, 27, 20, 29],
+  ['Чудовища', '#355f49', 'fire', 29, 19, 25, 30, 14],
+  ['Скеллиге', '#206676', 'guard', 27, 33, 2, 14, 27],
 ];
+const passives = new Set([
+  'CP_COUNTER_KING_ABLILITY',
+  'CP_11TH_CARD',
+  'EFFECT_WEATHER_RESISTANT',
+  'EFFECT_DOUBLE_SPY',
+  'EFFECT_RANDOM_RESSURECT',
+]);
 const skills = {
+  CP_PICK_FOG_CARD: 'Густой туман',
+  CP_SIEGE_SCORCH: 'Казнь · осада',
+  CP_VIEW_3_ENEMY_CARDS: 'Разведка',
+  CP_COUNTER_KING_ABLILITY: 'Отмена умения',
+  CP_RESURECT_FROM_ENEMY: 'Чужой сброс',
+  CP_11TH_CARD: 'Две лишние карты',
+  CP_RANGE_HORN: 'Процветание · стрелки',
+  EFFECT_WEATHER_RESISTANT: 'Стойкость к погоде',
+  CP_BIN2_PICK1: 'Обмен карт',
+  CP_RESURECT_CARD: 'Возврат из сброса',
+  EFFECT_DOUBLE_SPY: 'Двойная сила шпионов',
+  EFFECT_RANDOM_RESSURECT: 'Случайное воскрешение',
   CP_CLEAR_WEATHER: 'Чистое небо',
   CP_SIEGE_HORN: 'Процветание · осада',
   CP_PICK_RAIN_CARD: 'Проливной дождь',
@@ -22,10 +41,31 @@ const skills = {
 };
 function leader(faction, index) {
   const card = clans[faction].filter((c) => c.id >= 1000)[index];
-  return { ...card, faction, portrait: badges[faction][3 + index], skill: skills[card.effect] };
+  return {
+    ...card,
+    faction,
+    portrait: badges[faction][3 + index],
+    skill: skills[card.effect],
+    passive: passives.has(card.effect),
+  };
 }
 export const factionLeaders = clans.map((_, f) => leader(f, 0));
-export const leaders = [...[2, 3, 0, 4, 1].map((f) => leader(f, 1)), ...factionLeaders];
+// Первые десять индексов уже используются в сохранённых колодах и сетевых партиях.
+export const leaders = [
+  ...[2, 3, 0, 4, 1].map((f) => leader(f, 1)),
+  ...factionLeaders,
+  ...clans.flatMap((_, f) => [2, 3, 4].map((i) => leader(f, i))),
+];
+
+export function blocked(game, side) {
+  return game.captains?.[1 - side]?.effect === 'CP_COUNTER_KING_ABLILITY';
+}
+export function hasPower(game, side, effect) {
+  return game.captains?.[side]?.effect === effect && !blocked(game, side);
+}
+export function globalPower(game, effect) {
+  return hasPower(game, 0, effect) || hasPower(game, 1, effect);
+}
 export const factions = badges.map(([name, color, icon], i) => ({
   name,
   color,

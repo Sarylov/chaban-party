@@ -2,17 +2,17 @@ import { pic } from '../cards/presentation.js';
 import { popup, closePopup } from './modal.js';
 import { $, $$, esc } from '../../browser/dom.js';
 import { leaders, allowedLeader } from '../../game/catalog.js';
-import { factions, sideFaction } from '../../game/factions.js';
+import { factions, sideFaction, blocked } from '../../game/factions.js';
 import { leaderAvailable, playerName } from '../../game/match.js';
 
 const portraitOf = (c) =>
-  '<span class="leaderArt" style="background-image:' + pic(c) + '"></span>';
+  '<span class="leaderArt" style="background-image:' + pic(c, true) + '"></span>';
 
 export function chooseLeader(faction, chosen, select) {
   const options = leaders
     .map((c, i) => ({ c, i }))
     .filter(({ i }) => allowedLeader(i, faction))
-    .sort((a, b) => b.i - a.i)
+    .sort((a, b) => a.c.id - b.c.id)
     .map(
       ({ c, i }) =>
         '<button data-captain="' +
@@ -24,17 +24,15 @@ export function chooseLeader(faction, chosen, select) {
         '<span><b>' +
         c.name +
         '</b><small>' +
-        'Раз за партию' +
+        (c.passive ? 'Пассивно' : 'Раз за партию') +
         '</small><span>' +
         esc(c.description) +
-        '</span><small>' +
-        esc(c.q) +
-        '</small></span></button>',
+        '</span></span></button>',
     )
     .join('');
   popup(
     'Выбор лидера',
-    '<p>У каждого лидера своя сборка. Изменения сохраняются автоматически.</p><div class="leaderList">' +
+    '<p>Новый лидер получит копию вашей готовой сборки фракции. Дальше колоды сохраняются отдельно.</p><div class="leaderList">' +
       options +
       '</div>',
   );
@@ -61,15 +59,21 @@ export function commander(match, s, activate) {
       turn === s &&
       leaderAvailable(match, s);
   const clan = factions[sideFaction(match, s)];
-  const state = command[s]
-    ? 'Умение уже использовано.'
-    : !own
-      ? 'Раз за партию.'
-      : turn !== s
-        ? 'Дождитесь своего хода.'
-        : !can
-          ? 'Подходящей карты в колоде нет.'
-          : 'Займёт ход. Карты останутся в руке.';
+  function status() {
+    if (blocked(match, s)) return 'Умение отменено Узурпатором.';
+    if (c.passive) return 'Пассивное умение. Срабатывает автоматически.';
+    if (command[s]) return 'Умение уже использовано.';
+    if (!own) return 'Раз за партию.';
+    if (passed[s]) return 'Вы спасовали.';
+    if (turn !== s) return 'Дождитесь своего хода.';
+    if (!can) {
+      if (c.effect.startsWith('CP_RESURECT_')) return 'Сброс пока пуст.';
+      if (c.effect === 'CP_BIN2_PICK1') return 'Нужны две карты в руке и одна в колоде.';
+      if (c.effect === 'CP_VIEW_3_ENEMY_CARDS') return 'У соперника нет карт в руке.';
+      return 'Подходящей карты в колоде нет.';
+    }
+    return 'Займёт ход. Один раз за партию.';
+  }
   popup(
     'Лидер · ' + playerName(match, s),
     '<div class="leaderDetail">' +
@@ -87,7 +91,7 @@ export function commander(match, s, activate) {
       ' · ' +
       clan.rule +
       '</p><p>' +
-      state +
+      status() +
       '</p>' +
       (can ? '<button id="activateLeader" class="gold">' + 'Применить умение' + '</button>' : '') +
       '</div>',

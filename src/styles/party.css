@@ -323,5 +323,6 @@
   }
 }
 #lobby .tile [data-toggle] > .fullcard {
+  content-visibility: auto;
   pointer-events: none;
 }

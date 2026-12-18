@@ -9,7 +9,7 @@
   touch-action: none;
 }
 .gridCards [data-toggle] {
-  touch-action: pan-y;
+  touch-action: pan-y pinch-zoom;
 }
 body.dragging,
 body.dragging * {

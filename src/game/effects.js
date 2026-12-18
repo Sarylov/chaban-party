@@ -1,5 +1,5 @@
 import { isSpecial, isWeather } from './catalog.js';
-import { sideFaction } from './factions.js';
+import { sideFaction, globalPower } from './factions.js';
 import { evaluate, fieldCard } from './scoring.js';
 
 function remove(list, id) {
@@ -47,7 +47,7 @@ function detach(g, s, id) {
 function leave(g, s, id) {
   const card = fieldCard(g, id);
   if (card.effect === 'REBIRTH') {
-    g.variants[id] = card.refs[0];
+    transform(g, s, id, card.refs[0]);
     return;
   }
   detach(g, s, id);
@@ -60,8 +60,9 @@ export function resetTable(g) {
     const faction = sideFaction(g, s);
     const eligible = g.field[s].filter((i) => !fieldCard(g, i).hero && !isSpecial(g.cards[i]));
     const keep = faction === 3 && eligible.length ? pick(g, eligible) : null;
-    for (const id of [...g.field[s]]) if (id !== keep) leave(g, s, id);
     g.growth[s] = [];
+    g.horns[s] = [];
+    for (const id of [...g.field[s]]) if (id !== keep) leave(g, s, id);
   }
   for (const s of [0, 1]) {
     if (sideFaction(g, s) === 4 && g.round === 3) {
@@ -80,6 +81,7 @@ const strikes = {
   SCORCH_RANGED: 1,
   SCORCH_SIEGE: 2,
   CP_MELEE_SCORCH: 0,
+  CP_SIEGE_SCORCH: 2,
   EFFECT_RANGED_SCORCH: 1,
 };
 function scorch(g, s, row) {
@@ -102,12 +104,12 @@ export function targets(g, s, effect) {
     return g.grave[s].filter((i) => !isSpecial(g.cards[i]) && !g.cards[i].hero);
   if (effect === 'UNSUMMON')
     return g.field[s].filter((i) => !fieldCard(g, i).hero && !isSpecial(g.cards[i]));
-  if (
-    effect === 'CP_PICK_WEATHER_CARD' ||
-    effect === 'CP_PICK_RAIN_CARD' ||
-    effect === 'CP_PICK_FROST_CARD'
-  ) {
-    const need = { CP_PICK_FROST_CARD: 3, CP_PICK_RAIN_CARD: 5 }[effect];
+  if (effect === 'CP_RESURECT_CARD') return g.grave[s].slice();
+  if (effect === 'CP_RESURECT_FROM_ENEMY') return g.grave[1 - s].slice();
+  if (effect === 'CP_BIN2_PICK1')
+    return (g.availableDeck ?? g.drawPiles[s]).slice().sort((a, b) => a - b);
+  if (effect?.startsWith('CP_PICK_')) {
+    const need = { CP_PICK_FROST_CARD: 3, CP_PICK_FOG_CARD: 4, CP_PICK_RAIN_CARD: 5 }[effect];
     return (g.availableWeather ?? g.drawPiles[s]).filter(
       (i) => isWeather(g.cards[i]) && (need === undefined || g.cards[i].id === need),
     );
@@ -123,13 +125,18 @@ function summon(g, s, c) {
     }
   }
 }
+function transform(g, s, id, form) {
+  g.variants[id] = form;
+  const card = fieldCard(g, id);
+  if (card.effect === 'SUMMON') summon(g, s, card);
+  if (card.effect === 'MUSHROOM') grow(g, s, card.r);
+  if (card.effect === 'MEDIC') heal(g, s, {});
+}
 function grow(g, s, row) {
   for (const id of [...g.field[s]]) {
     const c = fieldCard(g, id);
     if (c.r !== row || c.effect !== 'MORPH') continue;
-    g.variants[id] = c.refs[0];
-    const form = fieldCard(g, id);
-    if (form.effect === 'SUMMON') summon(g, s, form);
+    transform(g, s, id, c.refs[0]);
   }
 }
 
@@ -148,16 +155,19 @@ function deploy(g, s, id, action = {}) {
     c.effect === 'MUSHROOM' ||
     (c.effect === 'MORPH' &&
       (g.growth[s].includes(c.r) ||
-        g.field[s].some((i) => g.cards[i].r === c.r && g.cards[i].effect === 'MUSHROOM')))
+        g.field[s].some((i) => fieldCard(g, i).r === c.r && fieldCard(g, i).effect === 'MUSHROOM')))
   )
     grow(g, s, c.r);
-  if (c.effect === 'MEDIC') {
-    const choices = targets(g, s, c.effect);
-    const revived = action.target ?? choices.sort((a, b) => g.cards[b].n - g.cards[a].n)[0];
-    if (revived === undefined) return;
-    remove(g.grave[s], revived);
-    deploy(g, s, revived, action.revive);
-  }
+  if (c.effect === 'MEDIC') heal(g, s, action);
+}
+function heal(g, s, action) {
+  const choices = targets(g, s, 'MEDIC');
+  if (!choices.length) return;
+  const revived = globalPower(g, 'EFFECT_RANDOM_RESSURECT')
+    ? pick(g, choices)
+    : (action.target ?? choices.sort((a, b) => g.cards[b].n - g.cards[a].n)[0]);
+  remove(g.grave[s], revived);
+  deploy(g, s, revived, action.revive);
 }
 export function place(g, s, action) {
   const { id, row, target } = action,
@@ -173,6 +183,7 @@ export function place(g, s, action) {
     return;
   }
   if (c.effect === 'SCORCH') scorch(g, s);
+  if (c.effect === 'HORN') g.horns[s].push(row ?? 0);
   if (c.effect === 'MUSHROOM') {
     g.growth[s].push(row ?? 0);
     grow(g, s, row ?? 0);
@@ -183,9 +194,26 @@ export function command(g, s, action) {
   const { effect } = g.captains[s];
   if (effect === 'CP_CLEAR_WEATHER') clearWeather(g);
   else if (Object.hasOwn(strikes, effect)) scorch(g, s, strikes[effect]);
-  else if (effect === 'CP_SIEGE_HORN' || effect === 'CP_MELEE_HORN')
-    grow(g, s, effect === 'CP_SIEGE_HORN' ? 2 : 0);
-  else if (effect === 'EFFECT_GRAVEYARD_SHUFFLE') {
+  else if (effect.endsWith('_HORN'))
+    grow(g, s, { CP_MELEE_HORN: 0, CP_RANGE_HORN: 1, CP_SIEGE_HORN: 2 }[effect]);
+  else if (effect === 'CP_VIEW_3_ENEMY_CARDS') {
+    const hand = g.hands[1 - s].slice(),
+      ids = [];
+    while (hand.length && ids.length < 5) ids.push(...hand.splice(randomIndex(g, hand.length), 1));
+    g.peek = { side: s, ids };
+  } else if (effect === 'CP_BIN2_PICK1') {
+    for (const id of action.discard) {
+      remove(g.hands[s], id);
+      g.grave[s].push(id);
+    }
+    remove(g.drawPiles[s], action.target);
+    g.hands[s].push(action.target);
+  } else if (effect === 'CP_RESURECT_CARD' || effect === 'CP_RESURECT_FROM_ENEMY') {
+    const from = effect === 'CP_RESURECT_CARD' ? s : 1 - s;
+    remove(g.grave[from], action.target);
+    if (from !== s) g.transfers[s] = action.target;
+    g.hands[s].push(action.target);
+  } else if (effect === 'EFFECT_GRAVEYARD_SHUFFLE') {
     for (const side of [0, 1]) {
       const pile = g.drawPiles[side];
       pile.push(...g.grave[side].splice(0));

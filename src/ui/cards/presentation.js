@@ -27,10 +27,11 @@ export const skillIcon = (card) =>
       : '';
 
 export const party = document.documentElement.dataset.edition === 'party';
-export const reduxArt = (card) => `cards/${card.id}.png`;
+export const reduxArt = (card, small = false) =>
+  small ? `thumbs/${card.id}.webp` : `cards/${card.id}.png`;
 
-export function pic(card) {
-  if (!party) return `url(${reduxArt(card)})`;
+export function pic(card, small = false) {
+  if (!party) return `url(${reduxArt(card, small)})`;
   const portrait = card.portrait ?? card.i;
   return portrait == null ? `var(--weather${card.art})` : `var(--p${portrait})`;
 }
@@ -47,7 +48,7 @@ export function galleryCard(card, id) {
     : `<b class="power">${power}</b><i>${icon(icons[row])}</i>`;
   return `<button class="small galleryCard ${kind}" data-id="${id}"
   ${weather ? 'data-weather="' + card.weather + '"' : ''} title="${esc(name + ' · ' + hint)}"
-  aria-label="${esc(label)}" style="background-image:${pic(card)}">
+  aria-label="${esc(label)}" style="background-image:${pic(card, true)}">
   ${badge}<span>${esc(name)}</span>
  </button>`;
 }

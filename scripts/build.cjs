@@ -87,9 +87,20 @@ const read = (f) => fs.readFileSync(f, 'utf8'),
     target: 'chrome115',
   }).outputFiles[0].text;
   const { byNumber, leaders } = await import('../src/game/catalog.js');
-  for (const card of [...byNumber.values(), ...leaders]) {
-    fs.accessSync('docs/cards/' + card.id + '.png');
+  // Миниатюры только для списков. При увеличении всегда показываем исходный PNG.
+  fs.mkdirSync('docs/thumbs', { recursive: true });
+  const images = [...byNumber.values(), ...leaders];
+  async function thumbnail() {
+    while (images.length) {
+      const { id } = images.pop();
+      const input = 'docs/cards/' + id + '.png';
+      const output = 'docs/thumbs/' + id + '.webp';
+      const modified = fs.statSync(input).mtimeMs;
+      if (fs.existsSync(output) && fs.statSync(output).mtimeMs >= modified) continue;
+      await sharp(input).resize(240).webp({ quality: 87 }).toFile(output);
+    }
   }
+  await Promise.all(Array.from({ length: 4 }, thumbnail));
   function buildEdition(folder, edition, title, art) {
     const html = read('src/game.html')
       .replace('__TITLE__', title)

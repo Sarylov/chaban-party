@@ -6,7 +6,10 @@ async function editions(p) {
   const ids = () =>
     p.locator('#activeDeck .fullcard').evaluateAll((cards) => cards.map((c) => c.dataset.redux));
   assert.equal(await p.title(), 'Гвинт');
-  await p.locator('#activeDeck img').first().evaluate((img) => img.decode());
+  await p
+    .locator('#activeDeck img')
+    .first()
+    .evaluate((img) => img.decode());
   const original = await ids();
   await p.click('#bank [data-toggle]');
   const updated = await ids();
@@ -16,7 +19,9 @@ async function editions(p) {
   await p.click('.editionLink');
   await p.waitForSelector('#boss .leaderArt');
   assert.equal(await p.title(), 'Чабан Пати');
-  const art = await p.locator('#boss .leaderArt').evaluate((el) => getComputedStyle(el).backgroundImage);
+  const art = await p
+    .locator('#boss .leaderArt')
+    .evaluate((el) => getComputedStyle(el).backgroundImage);
   assert.match(art, /data:image\/webp/);
   await p.click('.editionLink');
   await p.waitForSelector('#activeDeck img');
@@ -113,7 +118,7 @@ async function factions(p) {
   assert.match(await p.innerText('#boss'), /Морвран Воорхис/);
   await p.click('#activeDeck .tile [data-toggle]');
   await p.click('#boss');
-  assert.equal(await p.locator('[data-captain]').count(), 2);
+  assert.equal(await p.locator('[data-captain]').count(), 5);
   await p.click('[data-captain="4"]');
   await p.click('#activeDeck .tile [data-toggle]');
   await choose(3);
@@ -132,6 +137,75 @@ async function factions(p) {
   assert.equal(await p.locator('#activeDeck [data-weather="0"]').count(), 0);
   console.log('independent decks and leaders OK');
 }
+async function sharedDeck(p) {
+  const assert = require('node:assert/strict');
+  const other = await p.context().newPage();
+  await other.goto(p.url());
+  const cards = (tab) =>
+    tab.locator('#activeDeck .fullcard').evaluateAll((list) => list.map((c) => c.dataset.redux));
+  await p.click('#bank [data-toggle]');
+  const custom = await cards(p);
+  await other.waitForFunction(() => document.querySelectorAll('#activeDeck .tile').length === 27);
+  assert.deepEqual(await cards(other), custom);
+  await other.click('#boss');
+  await other.click('[data-captain="11"]');
+  assert.deepEqual(await cards(other), custom);
+  await other.click('#bank [data-toggle]');
+  const copy = await cards(other);
+  assert.equal(copy.length, 28);
+  assert.deepEqual(await cards(p), custom);
+  await p.click('#clan');
+  await p.click('[data-faction="4"]');
+  await p.click('#clan');
+  await p.click('[data-faction="0"]');
+  assert.deepEqual(await cards(p), copy);
+  await p.click('#boss');
+  await p.click('[data-captain="5"]');
+  assert.deepEqual(await cards(p), custom);
+  await other.close();
+  console.log('Deck sync across tabs and independent copies for new leaders OK');
+}
+async function touchDeck(p) {
+  const assert = require('node:assert/strict');
+  await p.setViewportSize({ width: 390, height: 844 });
+  const touch = await p.context().newCDPSession(p);
+  const event = (type, point) =>
+    touch.send('Input.dispatchTouchEvent', { type, touchPoints: point ? [point] : [] });
+  const list = p.locator('#bank');
+  const deck = p.locator('#activeDeck [data-toggle]');
+  await p.waitForSelector('#bank [data-toggle]');
+  const before = await deck.count();
+  const tile = await list.locator('[data-toggle]').first().boundingBox();
+  const start = { x: tile.x + tile.width / 2, y: tile.y + tile.height / 2 };
+  await event('touchStart', start);
+  for (let i = 1; i <= 10; i++) {
+    await event('touchMove', { x: start.x + i * 20, y: start.y - i * 7 });
+    assert.equal(await p.locator('.floating-card,.drag-origin').count(), 0);
+  }
+  await event('touchEnd');
+  assert.equal(await deck.count(), before);
+  await list.evaluate((el) => (el.scrollTop = 0));
+  await event('touchStart', start);
+  for (let i = 1; i <= 10; i++) await event('touchMove', { x: start.x + i, y: start.y - i * 15 });
+  await event('touchEnd');
+  await p.waitForFunction(() => document.querySelector('#bank').scrollTop > 10);
+  assert.equal(await deck.count(), before);
+  // Прокрутка не должна изменить ни текущую, ни сохранённую колоду.
+  await p.reload();
+  assert.equal(await deck.count(), before);
+  const unit = p.locator('#activeDeck [data-toggle]:has(.seal b)').first();
+  const pos = await unit.boundingBox();
+  await event('touchStart', { x: pos.x + pos.width / 2, y: pos.y + pos.height / 2 });
+  await event('touchEnd');
+  await p.waitForSelector('#deckIssue');
+  assert.equal(await deck.count(), before - 1);
+  assert.equal(await p.isDisabled('#online'), true);
+  await list.locator('[data-toggle]:has(.seal b)').first().click();
+  assert.equal(await p.isEnabled('#online'), true);
+  assert.equal(await p.locator('#deckIssue').count(), 0);
+  console.log('Touch scroll, tap and deck validation OK');
+}
+
 async function gestures(p) {
   const assert = (ok, t) => {
     if (!ok) throw Error(t);
@@ -339,15 +413,25 @@ async function game(p) {
 (async () => {
   const browser = await chromium.launch({ channel: 'chrome', headless: true });
   try {
-    for (const scenario of [editions, lobbyLayout, heroes, factions, gestures, game]) {
-      const p = await browser.newPage({ viewport: { width: 615, height: 1261 } });
+    for (const scenario of [
+      editions,
+      lobbyLayout,
+      heroes,
+      factions,
+      sharedDeck,
+      touchDeck,
+      gestures,
+      game,
+    ]) {
+      const context = await browser.newContext({ viewport: { width: 615, height: 1261 } });
+      const p = await context.newPage();
       p.setDefaultTimeout(5000);
       const errors = [];
       p.on('pageerror', (err) => errors.push(err));
       await p.goto(pathToFileURL(resolve('docs/index.html')).href);
       await scenario(p);
       if (errors.length) throw errors[0];
-      await p.close();
+      await context.close();
     }
   } finally {
     await browser.close();
