@@ -153,6 +153,15 @@
   box-shadow: inset 0 0 1.6cqw #0009;
   border-bottom: 1.4cqw double #cda253;
 }
+.picture > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 30%;
+  pointer-events: none;
+}
 .quote {
   grid-area: 2/1;
   min-height: 44cqw;

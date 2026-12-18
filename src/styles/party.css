@@ -17,7 +17,28 @@
   margin: 0;
 }
 #lobby .lobbyTop {
+  position: relative;
   grid-column: 1/-1;
+}
+.editionLink {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  padding-block: 0.65em;
+  font: 500 clamp(12px, 1.5vmin, 16px) / 1.25 var(--ui);
+  color: #c8ad85;
+  text-decoration: none;
+  transition: color 160ms;
+}
+.editionLink:hover,
+.editionLink:focus-visible {
+  color: #ffd174;
+}
+@media (max-width: 440px) {
+  #lobby .lobbyTop h1 {
+    justify-content: flex-start;
+  }
 }
 .lobbyTop h1 {
   display: flex;

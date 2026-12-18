@@ -1,3 +1,4 @@
+import { pic } from '../cards/presentation.js';
 import { popup, closePopup } from './modal.js';
 import { $, $$, esc } from '../../browser/dom.js';
 import { leaders, allowedLeader } from '../../game/catalog.js';
@@ -5,7 +6,7 @@ import { factions, sideFaction } from '../../game/factions.js';
 import { leaderAvailable, playerName } from '../../game/match.js';
 
 const portraitOf = (c) =>
-  '<span class="leaderArt" style="background-image:var(--p' + c.portrait + ')"></span>';
+  '<span class="leaderArt" style="background-image:' + pic(c) + '"></span>';
 
 export function chooseLeader(faction, chosen, select) {
   const options = leaders

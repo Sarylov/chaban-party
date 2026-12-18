@@ -3,7 +3,7 @@ import { factions } from '../game/factions.js';
 import { chooseFaction, Crest } from './dialogs/Factions.jsx';
 import { deckIssue } from '../game/roster.js';
 import { isSpecial, rows, describe } from '../game/catalog.js';
-import { icons, portrait } from './cards/presentation.js';
+import { icons, party, pic, portrait } from './cards/presentation.js';
 import { popup } from './dialogs/modal.js';
 import { showDeckGuide } from './dialogs/help.js';
 
@@ -35,7 +35,7 @@ function CardPool({ reserve, items, moveCard }) {
                 title={c.name + ' · ' + (weather ? c.description : c.title + ' — ' + describe(c))}
                 aria-label={c.name + (reserve ? ' в колоду' : ' в коллекцию')}
               >
-                <Face card={c} />
+                <Face card={c} lazy />
               </button>
               {c.faction !== undefined && (
                 <button
@@ -70,6 +70,7 @@ export function Lobby({
   online,
   cancelInvite,
 }) {
+  const otherEdition = party ? '../' : './party/';
   const deck = items.filter((c) => !c.reserve),
     count = deck.length,
     issue = deckIssue(deck);
@@ -84,8 +85,13 @@ export function Lobby({
       <div className="lobbyTop">
         <h1>
           <Icon id="cards" />
-          Чабан Пати
+          {document.title}
         </h1>
+        {!invite && (
+          <a className="editionLink" href={otherEdition + (location.protocol === 'file:' ? 'index.html' : '')}>
+            {party ? 'Гвинт' : 'Чабан Пати'} <span aria-hidden="true">↗</span>
+          </a>
+        )}
         {invite && (
           <p className="inviteHint">Вас пригласили в игру. Выберите свою колоду и лидера.</p>
         )}
@@ -110,7 +116,7 @@ export function Lobby({
           <b className="leaderLabel">Лидер</b>
           <span
             className="leaderArt"
-            style={{ backgroundImage: 'var(--p' + boss.portrait + ')' }}
+            style={{ backgroundImage: pic(boss) }}
           />
           <span>{boss.name} ▾</span>
           <small>{boss.skill}</small>

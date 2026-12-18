@@ -21,6 +21,7 @@ const read = (f) => fs.readFileSync(f, 'utf8'),
   }
   vars += '--wood:' + uri(fs.readFileSync('assets/wood.webp')) + ';';
 
+  let partyArt = '';
   const sheets = ['friends', 'collection', 'factions'];
   for (let i = 0; i < 12 * sheets.length; i++) {
     let pic = await sharp('assets/' + sheets[Math.floor(i / 12)] + '.png')
@@ -32,7 +33,7 @@ const read = (f) => fs.readFileSync(f, 'utf8'),
       })
       .webp({ quality: 86 })
       .toBuffer();
-    vars += '--p' + i + ':' + uri(pic) + ';';
+    partyArt += '--p' + i + ':' + uri(pic) + ';';
   }
   for (let w = 0; w < 4; w++) {
     const art = await sharp('assets/weather.png')
@@ -45,7 +46,7 @@ const read = (f) => fs.readFileSync(f, 'utf8'),
       .resize(445)
       .webp({ quality: 86 })
       .toBuffer();
-    vars += '--weather' + w + ':' + uri(art) + ';';
+    partyArt += '--weather' + w + ':' + uri(art) + ';';
   }
   for (const token of ['ruby', 'lost']) {
     vars += '--' + token + ':' + uri(fs.readFileSync('assets/' + token + '.webp')) + ';';
@@ -85,10 +86,20 @@ const read = (f) => fs.readFileSync(f, 'utf8'),
     write: false,
     target: 'chrome115',
   }).outputFiles[0].text;
-  const html = read('src/game.html')
-    .replace('/*STYLE*/', () => fonts + ':root{' + vars + '}' + css)
-    .replace('/*CODE*/', () => code)
-    .replace('</html>', '<!--\n' + licenses.replaceAll('--', '—') + '\n--></html>');
-  fs.mkdirSync('docs', { recursive: true });
-  fs.writeFileSync('docs/index.html', html);
+  const { byNumber, leaders } = await import('../src/game/catalog.js');
+  for (const card of [...byNumber.values(), ...leaders]) {
+    fs.accessSync('docs/cards/' + card.id + '.png');
+  }
+  function buildEdition(folder, edition, title, art) {
+    const html = read('src/game.html')
+      .replace('__TITLE__', title)
+      .replace('__EDITION__', edition)
+      .replace('/*STYLE*/', () => fonts + ':root{' + vars + art + '}' + css)
+      .replace('/*CODE*/', () => code)
+      .replace('</html>', '<!--\n' + licenses.replaceAll('--', '—') + '\n--></html>');
+    fs.mkdirSync(folder, { recursive: true });
+    fs.writeFileSync(folder + '/index.html', html);
+  }
+  buildEdition('docs', 'gwint', 'Гвинт', '');
+  buildEdition('docs/party', 'party', 'Чабан Пати', partyArt);
 })();

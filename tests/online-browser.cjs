@@ -93,6 +93,11 @@ async function run(browser, url) {
 async function main() {
   const url = process.argv.find((arg) => arg.startsWith('https://'));
   const server = http.createServer((req, res) => {
+    if (/^\/cards\/\d+\.png$/.test(req.url)) {
+      res.setHeader('content-type', 'image/png');
+      res.end(fs.readFileSync('docs' + req.url));
+      return;
+    }
     res.setHeader('content-type', 'text/html;charset=utf-8');
     res.end(fs.readFileSync('docs/index.html'));
   });

@@ -38,7 +38,7 @@ function Station({ side: s, info, match, actions }) {
         }
         aria-label={'Лидер · ' + playerName(match, s)}
       >
-        <span style={{ backgroundImage: 'var(--p' + c.portrait + ')' }} />
+        <span style={{ backgroundImage: pic(c) }} />
         <b>{command[s] ? '✓' : '♛'}</b>
       </button>
       <span className="playerName">{playerName(match, s)}</span>

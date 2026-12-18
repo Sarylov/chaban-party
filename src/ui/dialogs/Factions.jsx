@@ -1,3 +1,4 @@
+import { pic } from '../cards/presentation.js';
 import { createRoot } from 'react-dom/client';
 import { $ } from '../../browser/dom.js';
 import { specials } from '../../game/roster.js';
@@ -26,7 +27,7 @@ export function chooseFaction(chosen, select) {
           key={name}
           data-faction={f}
           aria-pressed={f === chosen}
-          style={{ '--cloth': color, '--art': 'var(--p' + factionLeaders[f].portrait + ')' }}
+          style={{ '--cloth': color, '--art': pic(factionLeaders[f]) }}
           onClick={() => {
             select(f);
             closePopup();
@@ -45,7 +46,7 @@ export function chooseFaction(chosen, select) {
               {specials[f].slice(0, 3).map((c) => (
                 <span
                   key={c.key}
-                  style={{ backgroundImage: 'var(--p' + c.i + ')' }}
+                  style={{ backgroundImage: pic(c) }}
                   title={c.name + ' · ' + c.description}
                   aria-label={c.name}
                 />

@@ -26,9 +26,13 @@ export const skillIcon = (card) =>
       ? icon(skillIcons[card.effect])
       : '';
 
+export const party = document.documentElement.dataset.edition === 'party';
+export const reduxArt = (card) => `cards/${card.id}.png`;
+
 export function pic(card) {
-  if (isSpecial(card)) return `var(--weather${card.art ?? card.weather})`;
-  return `var(--p${card.i})`;
+  if (!party) return `url(${reduxArt(card)})`;
+  const portrait = card.portrait ?? card.i;
+  return portrait == null ? `var(--weather${card.art})` : `var(--p${portrait})`;
 }
 
 // Разметка для отбоя и просмотра карты.

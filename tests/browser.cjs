@@ -1,6 +1,28 @@
 const { chromium } = require('playwright-core');
 const { pathToFileURL } = require('node:url');
 const { resolve } = require('node:path');
+async function editions(p) {
+  const assert = require('node:assert/strict');
+  const ids = () =>
+    p.locator('#activeDeck .fullcard').evaluateAll((cards) => cards.map((c) => c.dataset.redux));
+  assert.equal(await p.title(), 'Гвинт');
+  await p.locator('#activeDeck img').first().evaluate((img) => img.decode());
+  const original = await ids();
+  await p.click('#bank [data-toggle]');
+  const updated = await ids();
+  assert.equal(updated.length, original.length + 1);
+  await p.reload();
+  assert.deepEqual(await ids(), updated);
+  await p.click('.editionLink');
+  await p.waitForSelector('#boss .leaderArt');
+  assert.equal(await p.title(), 'Чабан Пати');
+  const art = await p.locator('#boss .leaderArt').evaluate((el) => getComputedStyle(el).backgroundImage);
+  assert.match(art, /data:image\/webp/);
+  await p.click('.editionLink');
+  await p.waitForSelector('#activeDeck img');
+  assert.deepEqual(await ids(), updated);
+  console.log('edition links, artwork and saved deck OK');
+}
 async function lobbyLayout(p) {
   await p.waitForSelector('#lobby .forecast .seal i');
   if (await p.locator('#lobby .forecast .seal b').count())
@@ -317,7 +339,7 @@ async function game(p) {
 (async () => {
   const browser = await chromium.launch({ channel: 'chrome', headless: true });
   try {
-    for (const scenario of [lobbyLayout, heroes, factions, gestures, game]) {
+    for (const scenario of [editions, lobbyLayout, heroes, factions, gestures, game]) {
       const p = await browser.newPage({ viewport: { width: 615, height: 1261 } });
       p.setDefaultTimeout(5000);
       const errors = [];

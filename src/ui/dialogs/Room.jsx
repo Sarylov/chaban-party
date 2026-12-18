@@ -1,3 +1,4 @@
+import { party, pic } from '../cards/presentation.js';
 import { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { $ } from '../../browser/dom.js';
@@ -11,7 +12,7 @@ function Seat({ title, deck, hint }) {
   return (
     <div className="roomSeat">
       {boss ? (
-        <span className="roomArt" style={{ backgroundImage: 'var(--p' + boss.portrait + ')' }} />
+        <span className="roomArt" style={{ backgroundImage: pic(boss) }} />
       ) : (
         <Icon id="friends" />
       )}
@@ -114,9 +115,8 @@ export function showRoom(props) {
   let link;
   return (step, value) => {
     if (step === 'invite') {
-      const url = new URL(
-        location.protocol === 'file:' ? 'https://gwint.jalsan.ru/' : location.href,
-      );
+      const site = 'https://gwint.jalsan.ru/' + (party ? 'party/' : '');
+      const url = new URL(location.protocol === 'file:' ? site : location.href);
       url.hash = 'room=' + value;
       link = url.href;
     }

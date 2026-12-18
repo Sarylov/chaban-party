@@ -1,7 +1,7 @@
 import { memo } from 'react';
 
 import { isHero, isSpecial } from '../../game/catalog.js';
-import { pic, icons, skillIcons } from './presentation.js';
+import { party, pic, reduxArt, icons, skillIcons } from './presentation.js';
 
 function Icon({ id }) {
   return (
@@ -10,13 +10,16 @@ function Icon({ id }) {
     </svg>
   );
 }
-const Face = memo(function CardFace({ card: c }) {
+const Face = memo(function CardFace({ card: c, lazy = false }) {
   const special = isSpecial(c);
   const kind = special ? ' forecast' : isHero(c) ? ' hero' : '';
   const tint = c.weather != null ? ' w' + c.weather : '';
   return (
     <div data-redux={c.id} className={'fullcard' + kind + tint}>
-      <div className="picture" style={{ backgroundImage: pic(c) }}>
+      <div className="picture" style={party ? { backgroundImage: pic(c) } : undefined}>
+        {!party && (
+          <img src={reduxArt(c)} loading={lazy ? 'lazy' : 'eager'} draggable={false} alt="" />
+        )}
         <div className="seal">
           {!special && <b>{c.n}</b>}
           <i>
