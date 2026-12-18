@@ -1,4 +1,5 @@
 import { createPortal } from 'react-dom';
+import { MusicButton } from './MusicButton.jsx';
 import { memo } from 'react';
 
 import { $ } from '../browser/dom.js';
@@ -6,7 +7,7 @@ import { popup } from './dialogs/modal.js';
 import { Icon } from './cards/Card.jsx';
 import { factions, sideFaction, blocked } from '../game/factions.js';
 import { rows, isHero, isSpecial, forecasts } from '../game/catalog.js';
-import { icons, skillIcons, pic, portrait } from './cards/presentation.js';
+import { party, icons, skillIcons, pic, portrait } from './cards/presentation.js';
 import { hideHint, showHint } from './cards/hints.js';
 import { tone } from '../browser/sound.js';
 import { acceptsCard, playerName } from '../game/match.js';
@@ -40,7 +41,7 @@ const Station = memo(function Station({ side: s, info, match, actions }) {
         aria-label={'Лидер · ' + playerName(match, s)}
       >
         <span style={{ backgroundImage: pic(c, true) }} />
-        <b>{cancelled ? '×' : command[s] ? '✓' : '♛'}</b>
+        <b>{cancelled ? '×' : command[s] ? '✓' : <Icon id="leaderCrown" />}</b>
       </button>
       <span className="playerName">{playerName(match, s)}</span>
       <strong
@@ -288,6 +289,7 @@ export function Table({ match, selected, actions }) {
           <button id="pass" disabled={!active} onClick={actions.pass}>
             Пас
           </button>
+          {!party && <MusicButton />}
         </div>,
         $('#controls'),
       )}

@@ -59,7 +59,7 @@ export function Settings({ showRules, enterLobby }) {
         <button
           id="sound"
           aria-pressed={audioEnabled}
-          title={audioEnabled ? 'Выключить звук' : 'Включить звук'}
+          title={audioEnabled ? 'Выключить эффекты' : 'Включить эффекты'}
           onClick={() => {
             setSound(!audioEnabled);
             setAudioEnabled(!audioEnabled);
@@ -67,7 +67,7 @@ export function Settings({ showRules, enterLobby }) {
           }}
         >
           <Icon id={audioEnabled ? 'audio' : 'mute'} />
-          Звук <small>{audioEnabled ? 'Вкл' : 'Выкл'}</small>
+          Эффекты <small>{audioEnabled ? 'Вкл' : 'Выкл'}</small>
         </button>
         <button
           id="exitMatch"

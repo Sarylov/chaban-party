@@ -17,9 +17,9 @@ const skies = {
   4: [1, 'mist', [1]],
   5: [2, 'rain', [2]],
   6: [3, 'sun', []],
-  2: [4, 'mist', [0, 2], 23],
-  23: [5, 'rain', [1, 2], 24],
-  24: [6, 'snow', [0, 1], 2],
+  2: [4, 'forest', [0, 2], 23],
+  23: [5, 'storm', [1, 2], 24],
+  24: [6, 'whitecold', [0, 1], 2],
 };
 // Портреты версии «Чабан Пати». Номера карт не зависят от порядка портретов.
 const art = {
@@ -122,7 +122,7 @@ function card(raw, index, faction) {
     Object.assign(c, { weather, symbol, zones, cancels, art: weather < 4 ? weather : zones[0] });
   } else {
     c.art = id === 0 ? 1 : id === 1 ? 3 : 2;
-    c.symbol = id === 0 ? 'change' : id === 1 ? 'growth' : effect === 'HORN' ? 'horn' : 'fire';
+    c.symbol = id === 0 ? 'decoy' : id === 1 ? 'growth' : effect === 'HORN' ? 'horn' : 'fire';
   }
   return c;
 }

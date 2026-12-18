@@ -1,0 +1,53 @@
+import { memo, useEffect, useState } from 'react';
+import { Icon } from './cards/Card.jsx';
+
+// Один проигрыватель на вкладку. Лобби и поле по очереди монтируют кнопку.
+let track;
+
+export const MusicButton = memo(function MusicButton() {
+  const [playing, setPlaying] = useState(() => !!track && !track.paused);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    track ??= new Audio();
+    track.loop = true;
+    track.volume = 0.35;
+    function sync() {
+      setPlaying(!track.paused);
+      setFailed(!!track.error);
+    }
+    sync();
+    track.addEventListener('play', sync);
+    track.addEventListener('pause', sync);
+    track.addEventListener('error', sync);
+    return () => {
+      track.removeEventListener('play', sync);
+      track.removeEventListener('pause', sync);
+      track.removeEventListener('error', sync);
+    };
+  }, []);
+
+  async function toggle() {
+    if (!track.paused) return track.pause();
+    setFailed(false);
+    if (!track.src || track.error) track.src = 'music/table.mp3';
+    try {
+      await track.play();
+    } catch (error) {
+      if (error.name !== 'AbortError') setFailed(true);
+    }
+  }
+
+  return (
+    <button
+      className="musicButton"
+      title={playing ? 'Приостановить музыку' : 'Включить музыку'}
+      aria-label="Музыка"
+      aria-pressed={playing}
+      onClick={toggle}
+    >
+      <Icon id="music" />
+      {failed && <span role="alert">Не удалось включить музыку. Попробуйте ещё раз.</span>}
+    </button>
+  );
+});

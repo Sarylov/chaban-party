@@ -9,14 +9,14 @@ export const skillIcons = {
   BOOST: 'boost',
   HORN: 'horn',
   LINKED: 'bond',
-  SUMMON: 'friends',
-  MORPH: 'change',
+  SUMMON: 'muster',
+  MORPH: 'bear',
   MUSHROOM: 'growth',
-  REBIRTH: 'history',
+  REBIRTH: 'rebirth',
   SCORCH: 'fire',
-  SCORCH_MELEE: 'swords',
-  SCORCH_RANGED: 'bow',
-  SCORCH_SIEGE: 'tower',
+  SCORCH_MELEE: 'scorch-swords',
+  SCORCH_RANGED: 'scorch-bow',
+  SCORCH_SIEGE: 'scorch-tower',
 };
 export const icon = (id) => `<svg aria-hidden="true"><use href="#${id}"/></svg>`;
 export const skillIcon = (card) =>

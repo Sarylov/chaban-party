@@ -19,6 +19,7 @@ async function editions(p) {
   await p.click('.editionLink');
   await p.waitForSelector('#boss .leaderArt');
   assert.equal(await p.title(), 'Чабан Пати');
+  assert.equal(await p.locator('.musicButton').count(), 0);
   const art = await p
     .locator('#boss .leaderArt')
     .evaluate((el) => getComputedStyle(el).backgroundImage);
@@ -27,6 +28,39 @@ async function editions(p) {
   await p.waitForSelector('#activeDeck img');
   assert.deepEqual(await ids(), updated);
   console.log('edition links, artwork and saved deck OK');
+}
+async function soundtrack(p) {
+  const assert = require('node:assert/strict');
+  const button = p.locator('.musicButton');
+  // Observe real media events without playing through the computer's speakers.
+  await p.addInitScript(() => {
+    const AudioElement = window.Audio;
+    window.Audio = class extends AudioElement {
+      constructor() {
+        super();
+        this.muted = true;
+        window.track = this;
+      }
+    };
+  });
+  await p.reload();
+  await p.waitForFunction(() => window.track);
+  assert.equal(await p.evaluate(() => window.track.src), '');
+  await button.click();
+  await p.waitForFunction(() => window.track.currentTime > 0 && window.track.loop);
+  await p.evaluate(() => (window.startTrack = window.track));
+  await p.click('#go');
+  await p.waitForSelector('.carrow.ready');
+  await p.keyboard.press('Escape');
+  await p.waitForSelector('#pass');
+  assert(await p.evaluate(() => window.startTrack === window.track && !window.track.paused));
+  assert.equal(await button.getAttribute('aria-pressed'), 'true');
+  await button.click();
+  await p.waitForFunction(() => window.track.paused);
+  assert.equal(await button.getAttribute('aria-pressed'), 'false');
+  await button.click();
+  await p.waitForFunction(() => !window.track.paused);
+  console.log('background music lazy load, loop, continuity, pause and resume OK');
 }
 async function lobbyLayout(p) {
   await p.waitForSelector('#lobby .forecast .seal i');
@@ -415,6 +449,7 @@ async function game(p) {
   try {
     for (const scenario of [
       editions,
+      soundtrack,
       lobbyLayout,
       heroes,
       factions,

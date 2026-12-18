@@ -1,3 +1,4 @@
+import { MusicButton } from './MusicButton.jsx';
 import { memo } from 'react';
 import { watchTile } from '../browser/motion.js';
 import { Face, Icon } from './cards/Card.jsx';
@@ -86,12 +87,13 @@ export function Lobby({
   const stats = [
     ['Отряды', units + ' / 22', 'cards', units < 22],
     ...rows.map((n, r) => [n, deck.filter((c) => c.r === r).length, icons[r]]),
-    ['Особые', special + ' / 10', 'cloud', special > 10],
+    ['Особые', special + ' / 10', 'special', special > 10],
     ['Общая сила', deck.reduce((v, c) => v + c.n, 0), 'star'],
   ];
   return (
     <>
       <div className="lobbyTop">
+        {!party && <MusicButton />}
         <h1>
           <Icon id="cards" />
           {document.title}

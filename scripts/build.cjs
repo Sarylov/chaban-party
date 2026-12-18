@@ -104,6 +104,7 @@ const read = (f) => fs.readFileSync(f, 'utf8'),
   function buildEdition(folder, edition, title, art) {
     const html = read('src/game.html')
       .replace('__TITLE__', title)
+      .replace('<!--ICONS-->', () => read('src/ui/icons.svg'))
       .replace('__EDITION__', edition)
       .replace('/*STYLE*/', () => fonts + ':root{' + vars + art + '}' + css)
       .replace('/*CODE*/', () => code)
