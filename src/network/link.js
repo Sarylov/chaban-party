@@ -1,6 +1,6 @@
 import { identity, paths, roomTopic, validCode, pack, unpack } from './transport.js';
 
-// Оба маршрута передают один пакет. Номер части подтверждается только после приёма.
+// Все маршруты передают один пакет. Номер части подтверждается только после приёма.
 // Повторная отправка использует новый шифротекст, но не повторяет ход.
 const CHUNK = 15000;
 const MAX_BYTES = 14_000_000;
@@ -167,8 +167,12 @@ export function openLink(code, handlers, route = paths) {
     if (!host) peer = { to: 'host', box: await me.channel(code, false) };
     if (closed) return;
     transport = route(topic, host ? null : me.code, ready, receive);
+    const started = Date.now();
     timer = setInterval(() => {
       const now = Date.now();
+      // Даже если локальный брокер ответил, у друга он может быть заблокирован.
+      if (connected ? now - lastSeen > 8000 : now - started >= 3000)
+        transport.enableFallback?.();
       for (const [key, c] of candidates)
         if (c !== peer && now - c.created > 15000) candidates.delete(key);
       if (!opened) return;

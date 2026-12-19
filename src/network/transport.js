@@ -1,4 +1,4 @@
-// Both paths carry the same sealed packets. Only the two browsers hold the pair key.
+// All paths carry the same sealed packets. Only the two browsers hold the pair key.
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 const curve = { name: 'ECDH', namedCurve: 'P-256' };
@@ -56,44 +56,58 @@ export async function roomTopic(code) {
 
 // Keep the invitation key out of relay topics. Use clean sessions and no retained messages.
 const brokers = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'];
+// Публичный тестовый брокер shiftr.io. Общедоступные параметры из https://www.shiftr.io/try
+const fallback = 'wss://public.cloud.shiftr.io:443/';
 export function paths(topic, guest, opened, receive) {
   let closed = false;
-  const relays = new Set(),
+  let fallbackStarted = false;
+  const relays = new Map(),
     connections = new Map(),
     cleanup = [];
   const prefix = 'chabanparty/v1/' + topic + '/';
-  const inbox = prefix + (guest || 'host');
   function mqtt(Paho, url) {
     if (closed) return;
+    const backup = url === fallback;
+    // shiftr разрывает подписку с полным адресом гостя. Сам пакет не меняется.
+    const address = (id) => prefix + (backup ? id.slice(0, 32) : id);
+    const inbox = address(guest || 'host');
+    // Ведущий слушает порт 443, но не дублирует на него партию без запроса гостя.
+    let listenOnly = backup && !guest;
     const client = new Paho.Client(url, 'cp' + pack(crypto.getRandomValues(new Uint8Array(14))));
-    let retry;
+    let retry,
+      retryDelay = 1500;
     const lost = () => {
       relays.delete(client);
-      if (!closed && !retry)
-        retry = setTimeout(() => {
-          retry = null;
-          connect();
-        }, 5000);
+      if (closed || retry) return;
+      retry = setTimeout(() => {
+        retry = null;
+        connect();
+      }, retryDelay);
+      retryDelay = Math.min(15000, retryDelay * 2);
     };
     const connect = () => {
       if (closed) return;
       try {
         client.connect({
           timeout: 7,
-          keepAliveInterval: 25,
+          keepAliveInterval: 10,
           cleanSession: true,
           mqttVersion: 4,
           useSSL: true,
+          ...(backup && { userName: 'public', password: 'public' }),
           onFailure: lost,
           onSuccess() {
             if (closed) return client.disconnect();
             client.subscribe(inbox, {
               qos: 0,
               timeout: 6,
-              onFailure: () => client.disconnect(),
+              onFailure: () => {
+                if (client.isConnected()) client.disconnect();
+              },
               onSuccess() {
                 if (!closed) {
-                  relays.add(client);
+                  retryDelay = 1500;
+                  if (!listenOnly) relays.set(client, address);
                   opened();
                 }
               },
@@ -108,6 +122,10 @@ export function paths(topic, guest, opened, receive) {
     client.onMessageArrived = (m) => {
       if (!closed && !m.retained && m.destinationName === inbox && m.payloadBytes.length < 32000) {
         try {
+          if (listenOnly) {
+            listenOnly = false;
+            relays.set(client, address);
+          }
           receive(m.payloadString);
         } catch {}
       }
@@ -172,11 +190,17 @@ export function paths(topic, guest, opened, receive) {
       peer.destroy();
     });
   }
-  import('paho-mqtt')
+  const mqttModule = import('paho-mqtt');
+  mqttModule
     .then(({ default: Paho }) => brokers.forEach((url) => mqtt(Paho, url)))
     .catch(() => {});
   import('peerjs').then(({ Peer }) => direct(Peer)).catch(() => {});
   return {
+    enableFallback() {
+      if (closed || fallbackStarted) return;
+      fallbackStarted = true;
+      mqttModule.then(({ default: Paho }) => mqtt(Paho, fallback)).catch(() => {});
+    },
     send(to, wire) {
       if (closed) return;
       const c = connections.get(to);
@@ -184,9 +208,9 @@ export function paths(topic, guest, opened, receive) {
         try {
           c.send(wire);
         } catch {}
-      for (const relay of relays)
+      for (const [relay, address] of relays)
         try {
-          relay.send(prefix + to, wire, 0, false);
+          relay.send(address(to), wire, 0, false);
         } catch {}
     },
     close() {

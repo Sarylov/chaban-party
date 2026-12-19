@@ -18,7 +18,19 @@ async function run(browser, url) {
     if (process.argv.includes('--relay'))
       await page.routeWebSocket(/peerjs\.com/, (ws) => ws.close());
     if (process.argv.includes('--direct'))
-      await page.routeWebSocket(/broker\./, (ws) => ws.close());
+      await page.routeWebSocket(/broker\.|public\.cloud\.shiftr\.io/, (ws) => ws.close());
+    if (process.argv.includes('--vpn')) {
+      // Оставляем только настоящий WSS на 443, без PeerJS и нестандартных портов.
+      await page.routeWebSocket(/peerjs\.com|:8084|:8884/, (ws) => ws.close());
+      await page.addInitScript(() => {
+        window.WebSocket = class extends WebSocket {
+          constructor(...args) {
+            super(...args);
+            if (this.url.startsWith('wss://public.cloud.shiftr.io/')) window.backup = this;
+          }
+        };
+      });
+    }
   }
   await host.goto(url);
   await host.click('#online');
@@ -77,9 +89,22 @@ async function run(browser, url) {
   await host.click('.team0 .lane.target', { position: { x: 12, y: 12 } });
   await guest.waitForSelector('#pass:enabled');
   assert.equal(await guest.locator('.lane.frost').count(), 2);
+  if (process.argv.includes('--vpn')) {
+    // Разрываем единственный канал перед ходом. Комната должна сохраниться.
+    await guest.evaluate(() => {
+      window.dropped = window.backup;
+      window.dropped.close();
+    });
+  }
   await guest.click('.handcard[aria-label^="Геральт"]');
   await guest.click('.team1 .lane.target', { position: { x: 12, y: 12 } });
   await host.waitForSelector('.team1 .unit[aria-label^="Геральт"]');
+  if (process.argv.includes('--vpn')) {
+    const restored = await guest.evaluate(
+      () => window.backup !== window.dropped && window.backup.readyState === WebSocket.OPEN,
+    );
+    assert(restored, 'Guest did not recover the WSS connection on port 443');
+  }
   await guest.waitForSelector('.team1 .unit');
   assert.equal(
     await guest.innerText('.station.bottom .total'),
