@@ -1,10 +1,10 @@
 import { memo, useEffect, useState } from 'react';
 import { Icon } from './cards/Card.jsx';
 
-// Один проигрыватель на вкладку. Лобби и поле по очереди монтируют кнопку.
+// Один проигрыватель на вкладку, в том числе пока меню закрыто.
 let track;
 
-export const MusicButton = memo(function MusicButton() {
+export const MusicButton = memo(function MusicButton({ inMenu = false }) {
   const [playing, setPlaying] = useState(() => !!track && !track.paused);
   const [failed, setFailed] = useState(false);
 
@@ -40,13 +40,18 @@ export const MusicButton = memo(function MusicButton() {
 
   return (
     <button
-      className="musicButton"
+      className={inMenu ? 'musicSetting' : 'musicButton'}
       title={playing ? 'Приостановить · The Nightingale' : 'Включить · The Nightingale'}
       aria-label="Музыка"
       aria-pressed={playing}
       onClick={toggle}
     >
       <Icon id="music" />
+      {inMenu && (
+        <>
+          Музыка <small>{playing ? 'Вкл' : 'Выкл'}</small>
+        </>
+      )}
       {failed && <span role="alert">Не удалось включить музыку. Попробуйте ещё раз.</span>}
     </button>
   );

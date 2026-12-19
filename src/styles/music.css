@@ -26,7 +26,8 @@
   background: #ffd378;
   box-shadow: 0 0 6px #f9ac3d;
 }
-.musicButton [role='alert'] {
+.musicButton [role='alert'],
+.musicSetting [role='alert'] {
   position: absolute;
   width: 230px;
   padding: 10px;
@@ -34,7 +35,7 @@
   color: #ffdb97;
   background: #201710;
   font: 500 14px/1.3 var(--ui);
-  right: 0;
+  left: 0;
   bottom: 100%;
 }
 .lobbyTop .musicButton {
@@ -52,20 +53,13 @@
   width: 68%;
   height: 68%;
 }
-#controls .belt .musicButton {
-  margin-left: 8px;
-}
-[data-edition='gwint'] #controls .belt .state {
-  margin-right: 0;
-}
 @media (max-width: 440px) {
   [data-edition='gwint'] #lobby .lobbyTop h1 {
     justify-content: center;
   }
 }
 @media (max-width: 345px) {
-  [data-edition='gwint'] .lobbyTop h1 svg,
-  [data-edition='gwint'] #historyBtn svg {
+  [data-edition='gwint'] .lobbyTop h1 svg {
     display: none;
   }
 }

@@ -40,7 +40,7 @@ function gallery(game, title, ids, choose) {
     false,
     true,
   );
-  for (const btn of $('.galleryCard')) {
+  for (const btn of $$('#modal .galleryCard')) {
     btn.onclick = () => {
       closePopup();
       choose?.(Number(btn.dataset.id));

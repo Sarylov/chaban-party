@@ -111,6 +111,21 @@ async function run(browser, url) {
     await host.innerText('.station.topside .total'),
   );
   await host.click('#pass');
+  // Гость возвращает Фрингилью в руку. Ведущий видит на её месте чучело.
+  await guest.waitForSelector('#pass:enabled');
+  await guest.click('.handcard.chosen[data-redux="208"]');
+  await guest.click('#playCard');
+  await guest.waitForSelector('.team1 .unit[data-redux="208"]');
+  await guest.waitForSelector('#pass:enabled');
+  await guest.click('.handcard.chosen[data-redux="0"]');
+  await guest.click('#playCard');
+  assert.equal(await guest.locator('.galleryCard[aria-label^="Геральт"]').count(), 0);
+  await guest.click('.galleryCard[aria-label^="Фрингилья"]');
+  await guest.waitForSelector('.handcard[data-redux="208"]');
+  for (const p of [host, guest]) {
+    await p.waitForSelector('.team1 .r1 .unit[data-redux="0"]');
+    assert.equal(await p.locator('.team1 .unit[data-redux="208"]').count(), 0);
+  }
   await guest.click('#pass:enabled');
   await host.waitForSelector('#next');
   await guest.waitForSelector('#next');

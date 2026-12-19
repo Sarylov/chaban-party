@@ -353,7 +353,7 @@ main footer #settingsBtn {
 main footer #settingsMenu {
   inset: auto auto calc(100% + 8px) 0;
 }
-#settingsMenu #sound small {
+#settingsMenu small {
   margin-left: auto;
   color: #d4ad74;
 }

@@ -1,6 +1,8 @@
 import { useState, useRef, useLayoutEffect } from 'react';
 
 import { Icon } from './cards/Card.jsx';
+import { party } from './cards/presentation.js';
+import { MusicButton } from './MusicButton.jsx';
 import { setSound, tone } from '../browser/sound.js';
 
 export function Settings({ showRules, enterLobby }) {
@@ -69,6 +71,7 @@ export function Settings({ showRules, enterLobby }) {
           <Icon id={audioEnabled ? 'audio' : 'mute'} />
           Эффекты <small>{audioEnabled ? 'Вкл' : 'Выкл'}</small>
         </button>
+        {open && !party && <MusicButton inMenu />}
         <button
           id="exitMatch"
           onClick={() => {

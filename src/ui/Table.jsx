@@ -1,5 +1,4 @@
 import { createPortal } from 'react-dom';
-import { MusicButton } from './MusicButton.jsx';
 import { memo } from 'react';
 
 import { $ } from '../browser/dom.js';
@@ -7,7 +6,8 @@ import { popup } from './dialogs/modal.js';
 import { Icon } from './cards/Card.jsx';
 import { factions, sideFaction, blocked } from '../game/factions.js';
 import { rows, isHero, isSpecial, forecasts } from '../game/catalog.js';
-import { party, icons, skillIcons, pic, portrait } from './cards/presentation.js';
+import { targets } from '../game/effects.js';
+import { icons, skillIcons, pic, portrait } from './cards/presentation.js';
 import { hideHint, showHint } from './cards/hints.js';
 import { tone } from '../browser/sound.js';
 import { acceptsCard, playerName } from '../game/match.js';
@@ -77,7 +77,15 @@ const Station = memo(function Station({ side: s, info, match, actions }) {
     </div>
   );
 });
-const MiniCard = memo(function MiniCard({ id, card: c, chosen, side = -1, value, actions }) {
+const MiniCard = memo(function MiniCard({
+  id,
+  card: c,
+  chosen,
+  side = -1,
+  value,
+  actions,
+  canReturn,
+}) {
   const { selectCard, zoom } = actions;
   const hand = side === -1,
     n = value ?? c.n,
@@ -85,6 +93,8 @@ const MiniCard = memo(function MiniCard({ id, card: c, chosen, side = -1, value,
   const kind =
     (hand ? 'handcard' + (chosen ? ' chosen' : '') : 'unit') + (isHero(c) ? ' hero' : '');
   function press(e) {
+    // Дать ряду открыть выбор цели «Чучела», даже если нажали на сам отряд.
+    if (canReturn) return;
     e.stopPropagation();
     if (!hand)
       return popup(
@@ -120,7 +130,13 @@ const MiniCard = memo(function MiniCard({ id, card: c, chosen, side = -1, value,
       aria-label={
         c.name + (weather ? ' · Особая карта' : ' ' + n + ' ' + rows[c.r] + ' · ' + c.title)
       }
-      title={hand ? undefined : c.name + ' · ' + rows[c.r] + ' · ' + c.title}
+      title={
+        canReturn
+          ? 'Кого вернуть в руку?'
+          : hand
+            ? undefined
+            : c.name + ' · ' + rows[c.r] + ' · ' + c.title
+      }
       style={{ backgroundImage: pic(c, true) }}
     >
       {weather ? (
@@ -149,6 +165,7 @@ const MiniCard = memo(function MiniCard({ id, card: c, chosen, side = -1, value,
 const Lane = memo(function Lane({ r, side: s, info, match, actions, selected }) {
   const { cards, climate } = match;
   const ok = selected != null,
+    returnable = ok && cards[selected].effect === 'UNSUMMON' ? targets(match, s, 'UNSUMMON') : [],
     frost = climate.has(r),
     horn = match.horns[s].includes(r),
     growth = match.growth[s].includes(r),
@@ -189,6 +206,7 @@ const Lane = memo(function Lane({ r, side: s, info, match, actions, selected }) 
             key={i}
             id={i}
             card={info.forms[i] ?? cards[i]}
+            canReturn={returnable.includes(i)}
             side={s}
             value={info.values[i]}
           />
@@ -289,7 +307,6 @@ export function Table({ match, selected, actions }) {
           <button id="pass" disabled={!active} onClick={actions.pass}>
             Пас
           </button>
-          {!party && <MusicButton />}
         </div>,
         $('#controls'),
       )}

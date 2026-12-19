@@ -31,7 +31,7 @@ async function editions(p) {
 }
 async function soundtrack(p) {
   const assert = require('node:assert/strict');
-  const button = p.locator('.musicButton');
+  const button = p.getByRole('button', { name: 'Музыка', exact: true });
   // Observe real media events without playing through the computer's speakers.
   await p.addInitScript(() => {
     const AudioElement = window.Audio;
@@ -59,13 +59,44 @@ async function soundtrack(p) {
   await p.keyboard.press('Escape');
   await p.waitForSelector('#pass');
   assert(await p.evaluate(() => window.startTrack === window.track && !window.track.paused));
+  assert.equal(await button.count(), 0);
+  await p.click('#settingsBtn');
   assert.equal(await button.getAttribute('aria-pressed'), 'true');
   await button.click();
   await p.waitForFunction(() => window.track.paused);
-  await p.waitForSelector('.musicButton[aria-pressed="false"]');
+  await p.waitForSelector('#settingsMenu .musicSetting[aria-pressed="false"]');
   await button.click();
   await p.waitForFunction(() => !window.track.paused);
+  await p.keyboard.press('Escape');
+  await p.click('#settingsBtn');
+  assert.equal(await button.getAttribute('aria-pressed'), 'true');
   console.log('background music lazy load, loop, continuity, pause and resume OK');
+}
+async function decoy(p) {
+  const assert = require('node:assert/strict');
+  await p.addInitScript(() => {
+    Math.random = () => 0.5;
+  });
+  await p.reload();
+  await p.click('#go');
+  await p.waitForSelector('.carrow.ready');
+  await p.click('#done');
+  await p.click('.handcard[data-redux="12"]');
+  await p.click('.team0 .lane.target', { position: { x: 12, y: 12 } });
+  await p.waitForSelector('#pass:enabled');
+  await p.click('.handcard[data-redux="0"]');
+  await p.click('.team0 .unit[data-redux="12"]');
+  await p.waitForSelector('.galleryCard[aria-label^="Лютик"]');
+  await p.click('#close');
+  assert.equal(await p.locator('.handcard[data-redux="0"]').count(), 1);
+  await p.click('.handcard[data-redux="0"]');
+  await p.click('#playCard');
+  await p.click('.galleryCard[aria-label^="Аваллак"]');
+  await p.waitForSelector('.handcard[aria-label^="Аваллак"]');
+  assert.equal(await p.locator('.team0 .r0 .unit[data-redux="0"]').count(), 1);
+  assert.equal(await p.locator('.team0 .unit[data-redux="12"]').count(), 1);
+  assert.equal(await p.locator('.handcard[data-redux="0"]').count(), 0);
+  console.log('decoy target selection, cancellation and spy return OK');
 }
 async function lobbyLayout(p) {
   await p.waitForSelector('#lobby .forecast .seal i');
@@ -387,7 +418,7 @@ async function game(p) {
   assert((await count('.handcard')) === 10, '10 cards');
   await click('#settingsBtn');
 
-  assert((await count('#settingsMenu button')) === 3, 'menu');
+  assert((await count('#settingsMenu button')) === 4, 'menu');
   assert((await p.getAttribute('#sound', 'aria-pressed')) === 'false', 'silent');
   await click('#sound');
   assert((await p.getAttribute('#sound', 'aria-pressed')) === 'true', 'toggle');
@@ -455,6 +486,7 @@ async function game(p) {
     for (const scenario of [
       editions,
       soundtrack,
+      decoy,
       lobbyLayout,
       heroes,
       factions,
