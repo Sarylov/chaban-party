@@ -238,24 +238,24 @@ function Team({ side, info, active, top, match, actions, selected }) {
     </div>
   );
 }
+function turnStatus(match) {
+  if (match.waiting) return ['neutral', 'Ждём соперника'];
+  if (match.chooser != null) return ['neutral', 'Выбор первого хода'];
+  if (match.pending) return ['neutral', 'Отправляем ход…'];
+  if (match.ended) return ['neutral', 'Конец раунда'];
+  if (match.local) {
+    const label = 'Ходит ' + playerName(match, match.turn).toLowerCase();
+    return [match.cover ? 'neutral' : 'player', label];
+  }
+  if (match.turn !== match.actor)
+    return ['opponent', match.online ? 'Ход соперника' : 'Ход трактирщика'];
+  return ['player', 'Ваш ход'];
+}
+
 export function Table({ match, selected, actions }) {
-  const { scores, actor, local, turn, ended, cover, cards, round } = match;
-  const waiting = turn !== actor,
-    active = !ended && !waiting && !cover && !match.pending;
-  const label =
-    match.chooser != null
-      ? 'Выбор первого хода'
-      : match.pending
-        ? 'Отправляем ход…'
-        : ended
-          ? 'Конец раунда'
-          : local
-            ? 'Ходит ' + playerName(match, turn).toLowerCase()
-            : waiting
-              ? match.online
-                ? 'Ход соперника'
-                : 'Ход трактирщика'
-              : 'Ваш ход';
+  const { scores, actor, local, cover, cards, round } = match;
+  const [turnSide, label] = turnStatus(match);
+  const active = turnSide === 'player';
   return (
     <>
       <Team
@@ -267,6 +267,9 @@ export function Table({ match, selected, actions }) {
         info={scores[1 - actor]}
         active={active}
       />
+      <div className="turnBanner" data-turn={turnSide} role="status" aria-atomic="true">
+        <span key={label}>{label}</span>
+      </div>
       <Team
         match={match}
         selected={selected}
@@ -287,7 +290,7 @@ export function Table({ match, selected, actions }) {
                   key={id}
                   id={id}
                   card={cards[id]}
-                  chosen={selected === id}
+                  chosen={active && selected === id}
                 />
               ))}
           </section>
@@ -301,9 +304,9 @@ export function Table({ match, selected, actions }) {
             <span>Ходы</span>
           </button>
           <div className="state" aria-live="polite">
+            <Icon id="star" />
             <span id="round">Раунд {['I', 'II', 'III'][round - 1]}</span>
             <Icon id="star" />
-            <span>{label}</span>
           </div>
           <button id="pass" disabled={!active} onClick={actions.pass}>
             Пас

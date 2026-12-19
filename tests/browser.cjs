@@ -83,7 +83,10 @@ async function decoy(p) {
   await p.click('#done');
   await p.click('.handcard[data-redux="12"]');
   await p.click('.team0 .lane.target', { position: { x: 12, y: 12 } });
+  assert.equal(await p.innerText('.turnBanner[data-turn="opponent"]'), 'Ход трактирщика');
+  assert.equal(await p.locator('.handcard.chosen').count(), 0);
   await p.waitForSelector('#pass:enabled');
+  assert.equal(await p.innerText('.turnBanner[data-turn="player"]'), 'Ваш ход');
   await p.waitForSelector('.handcard.chosen[data-redux="0"]');
   await p.click('.team0 .unit[data-redux="12"]');
   await p.waitForSelector('.galleryCard[aria-label^="Лютик"]');

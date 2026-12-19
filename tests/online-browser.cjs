@@ -87,12 +87,16 @@ async function run(browser, url) {
   await host.click('#done');
   await host.waitForSelector('#pass:enabled');
   await guest.waitForSelector('#modal:not([open])', { state: 'attached' });
+  assert.equal(await host.innerText('.turnBanner[data-turn="player"]'), 'Ваш ход');
+  assert.equal(await guest.innerText('.turnBanner[data-turn="opponent"]'), 'Ход соперника');
   await guest.click('[data-pile="0"]');
   assert.match(await guest.innerText('#modal'), /из 27/);
   await guest.click('#close');
   await host.click('.handcard[data-redux="3"]');
   await host.click('.team0 .lane.target', { position: { x: 12, y: 12 } });
   await guest.waitForSelector('#pass:enabled');
+  assert.equal(await guest.innerText('.turnBanner[data-turn="player"]'), 'Ваш ход');
+  assert.equal(await host.innerText('.turnBanner[data-turn="opponent"]'), 'Ход соперника');
   assert.equal(await guest.locator('.lane.frost').count(), 2);
   if (process.argv.includes('--vpn')) {
     // Разрываем единственный канал перед ходом. Комната должна сохраниться.
@@ -166,8 +170,8 @@ async function run(browser, url) {
 async function main() {
   const url = process.argv.find((arg) => arg.startsWith('https://'));
   const server = http.createServer((req, res) => {
-    if (/^\/cards\/\d+\.png$/.test(req.url)) {
-      res.setHeader('content-type', 'image/png');
+    if (/^\/(?:cards\/\d+\.png|thumbs\/\d+\.webp)$/.test(req.url)) {
+      res.setHeader('content-type', req.url.endsWith('.png') ? 'image/png' : 'image/webp');
       res.end(fs.readFileSync('docs' + req.url));
       return;
     }
