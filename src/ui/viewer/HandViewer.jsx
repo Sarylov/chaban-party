@@ -36,6 +36,11 @@ export function openViewer(props) {
 }
 function HandViewer({ cards, list, start, change, remaining, leave, replace, play }) {
   const { ref, controller, index, dragging } = useCardTrack(start, list.length);
+  // После замены новая карта может оказаться в другой группе.
+  useLayoutEffect(() => {
+    const track = controller.current;
+    if (track && track.selectedScrollSnap() !== start) track.scrollTo(start);
+  }, [controller, list, start]);
   const actions = useRef(null);
   useLayoutEffect(() => {
     actions.current = { leave, replace, play };

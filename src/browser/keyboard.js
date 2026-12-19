@@ -1,10 +1,11 @@
 import { $ } from './dom.js';
+import { orderedHand } from '../ui/cards/hand.js';
 
 export function enableKeyboard({ getMatch, getSelection, selectCard, zoom, play, showHint }) {
   document.addEventListener('keydown', (e) => {
     const match = getMatch();
     if (!match) return;
-    const { cover, ended, turn, actor, hands, cards } = match,
+    const { cover, ended, turn, actor, cards } = match,
       selected = getSelection();
     if (
       !$('#settingsMenu').hidden ||
@@ -20,7 +21,7 @@ export function enableKeyboard({ getMatch, getSelection, selectCard, zoom, play,
       e.target.matches('input,textarea,select')
     )
       return;
-    const list = hands[actor];
+    const list = orderedHand(match);
     if (!list.length) return;
     if (['ArrowRight', 'ArrowLeft'].includes(e.key)) {
       e.preventDefault();

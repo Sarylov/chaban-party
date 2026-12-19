@@ -4,6 +4,7 @@ import { memo } from 'react';
 import { $ } from '../browser/dom.js';
 import { popup } from './dialogs/modal.js';
 import { Icon } from './cards/Card.jsx';
+import { orderedHand } from './cards/hand.js';
 import { factions, sideFaction, blocked } from '../game/factions.js';
 import { rows, isHero, isSpecial, forecasts } from '../game/catalog.js';
 import { targets } from '../game/effects.js';
@@ -238,7 +239,7 @@ function Team({ side, info, active, top, match, actions, selected }) {
   );
 }
 export function Table({ match, selected, actions }) {
-  const { scores, actor, local, turn, ended, cover, hands, cards, round } = match;
+  const { scores, actor, local, turn, ended, cover, cards, round } = match;
   const waiting = turn !== actor,
     active = !ended && !waiting && !cover && !match.pending;
   const label =
@@ -280,7 +281,7 @@ export function Table({ match, selected, actions }) {
           <Station match={match} actions={actions} side={actor} info={scores[actor]} />
           <section id="hand" aria-label={local ? 'Карты игрока ' + (actor + 1) : 'Ваша рука'}>
             {!cover &&
-              hands[actor].map((id) => (
+              orderedHand(match).map((id) => (
                 <MiniCard
                   actions={actions}
                   key={id}

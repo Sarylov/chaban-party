@@ -84,7 +84,7 @@ async function decoy(p) {
   await p.click('.handcard[data-redux="12"]');
   await p.click('.team0 .lane.target', { position: { x: 12, y: 12 } });
   await p.waitForSelector('#pass:enabled');
-  await p.click('.handcard[data-redux="0"]');
+  await p.waitForSelector('.handcard.chosen[data-redux="0"]');
   await p.click('.team0 .unit[data-redux="12"]');
   await p.waitForSelector('.galleryCard[aria-label^="Лютик"]');
   await p.click('#close');
@@ -92,7 +92,9 @@ async function decoy(p) {
   await p.click('.handcard[data-redux="0"]');
   await p.click('#playCard');
   await p.click('.galleryCard[aria-label^="Аваллак"]');
-  await p.waitForSelector('.handcard[aria-label^="Аваллак"]');
+  await p.waitForSelector('.handcard:first-child[aria-label^="Аваллак"]');
+  await p.waitForSelector('.handcard:nth-child(2)[data-redux="3"]');
+  await p.waitForSelector('.handcard:last-child[data-redux="25"]');
   assert.equal(await p.locator('.team0 .r0 .unit[data-redux="0"]').count(), 1);
   assert.equal(await p.locator('.team0 .unit[data-redux="12"]').count(), 1);
   assert.equal(await p.locator('.handcard[data-redux="0"]').count(), 0);
@@ -439,6 +441,8 @@ async function game(p) {
   await click('.handcard.chosen');
   await click('#closeViewer');
   await pause(300);
+  await key('ArrowRight');
+  await wait('.handcard.chosen[data-redux="3"]');
   await click('.handcard.chosen');
   await click('#playCard');
   await pause(150);

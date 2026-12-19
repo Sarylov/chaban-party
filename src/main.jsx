@@ -21,6 +21,7 @@ import { enableDrag } from './browser/drag.js';
 import { enableKeyboard } from './browser/keyboard.js';
 import { boardRects, settleBoard, deckRects, arrangeDeck } from './browser/motion.js';
 import { hideHint, showHint } from './ui/cards/hints.js';
+import { orderedHand } from './ui/cards/hand.js';
 import { chooseAction, chooseFirst, showPeek } from './ui/dialogs/choices.js';
 import { closePopup } from './ui/dialogs/modal.js';
 import { showRules } from './ui/dialogs/help.js';
@@ -45,8 +46,7 @@ const roomCode = () => new URLSearchParams(location.hash.slice(1)).get('room');
 let invitation = roomCode();
 let waitingRoom = null;
 let session = null,
-  phase = null,
-  dealIndex = 0;
+  phase = null;
 
 function forgetInvite() {
   if (invitation !== null) history.replaceState(null, '', location.pathname + location.search);
@@ -58,7 +58,6 @@ function leaveNetwork() {
   session = null;
   waitingRoom = null;
   phase = null;
-  dealIndex = 0;
   $('#notice').hidden = true;
 }
 
@@ -157,12 +156,11 @@ function syncMatch({ game, phase: next, ready }) {
   if (next === 'deal') {
     if (previous === 'deal' && old.swaps[side] === game.swaps[side] && old.waiting === ready[side])
       return;
-    if (previous !== 'deal') {
-      closePopup();
-      dealIndex = 0;
-    } else if (old.swaps[side] !== game.swaps[side]) tone(540);
+    if (previous !== 'deal') closePopup();
+    else if (old.swaps[side] !== game.swaps[side]) tone(540);
     match = { ...game, turn: side, waiting: ready[side] };
-    selected = game.hands[side][dealIndex];
+    const slot = previous === 'deal' ? old.hands[side].indexOf(selected) : -1;
+    selected = game.hands[side][slot] ?? orderedHand(match)[0];
     renderBoard(false);
     if (ready[side]) waitForFriend(enterLobby);
     else viewHand(selected, true);
@@ -276,7 +274,7 @@ function selectCard(id) {
 }
 function viewHand(id, change = false) {
   const { cards, hands, actor, turn, cover, ended, passed } = match;
-  const list = hands[actor],
+  const list = orderedHand(match),
     start = list.indexOf(id);
   if (start < 0) return;
   const canPlay = !change && !match.pending && turn === actor && !cover && !ended && !passed[actor];
@@ -288,7 +286,7 @@ function viewHand(id, change = false) {
     remaining: remainingSwaps(match),
     leave(index) {
       if (change && session) {
-        dealIndex = index;
+        selected = list[index];
         session.act({ type: 'done' });
         return;
       }
@@ -303,15 +301,16 @@ function viewHand(id, change = false) {
         }
       : null,
     replace(index) {
+      const outgoing = list[index];
       if (change && session) {
-        dealIndex = index;
-        session.act({ type: 'swap', id: list[index] });
+        selected = outgoing;
+        session.act({ type: 'swap', id: outgoing });
         return;
       }
-      const next = reduceMatch(match, { type: 'swap', side: actor, id: list[index] });
+      const next = reduceMatch(match, { type: 'swap', side: actor, id: outgoing });
       if (match === next) return;
       match = next;
-      selected = match.hands[actor][index];
+      selected = match.hands[actor][hands[actor].indexOf(outgoing)];
       tone(540);
       renderBoard();
       if (remainingSwaps(match)) viewHand(selected, true);
@@ -351,7 +350,7 @@ function runBot() {
 }
 function showTurn() {
   clearTimeout(botTimer);
-  selected = match.ended ? null : (match.hands[match.actor][0] ?? null);
+  selected = match.ended ? null : (orderedHand(match)[0] ?? null);
   renderBoard();
   if (match.peek?.side === match.actor && !match.ended) showPeek(match);
   if (match.chooser != null) {

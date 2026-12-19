@@ -4,6 +4,7 @@ import { targets } from '../../game/effects.js';
 import { isSpecial, rows } from '../../game/catalog.js';
 import { popup, closePopup } from './modal.js';
 import { galleryCard } from '../cards/presentation.js';
+import { orderedHand } from '../cards/hand.js';
 
 function buttons(title, labels, choose, locked = false) {
   popup(
@@ -62,7 +63,7 @@ function exchange(game, action, send, discard = []) {
     );
     return;
   }
-  const hand = game.hands[action.side].filter((id) => !discard.includes(id));
+  const hand = orderedHand(game).filter((id) => !discard.includes(id));
   gallery(game, 'Выберите карту для сброса · ' + (discard.length + 1) + ' из 2', hand, (id) =>
     exchange(game, action, send, [...discard, id]),
   );

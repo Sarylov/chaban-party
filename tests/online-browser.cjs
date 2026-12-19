@@ -77,8 +77,12 @@ async function run(browser, url) {
   for (const page of [host, guest]) await page.waitForSelector('.carrow.ready');
   assert.equal(await host.locator('.handcard').count(), 10);
   assert.equal(await guest.locator('.handcard').count(), 10);
+  await guest.waitForSelector('.spot.s0 [data-redux="0"]');
+  await guest.keyboard.press('ArrowRight');
+  await guest.waitForSelector('.spot.s0 [data-redux="3"]');
   await guest.click('#choose');
   await guest.waitForFunction(() => document.querySelector('.titlebar')?.innerText.includes('1'));
+  await guest.waitForSelector('.spot.s0 [data-redux="208"]');
   await guest.click('#done');
   await host.click('#done');
   await host.waitForSelector('#pass:enabled');
@@ -86,6 +90,7 @@ async function run(browser, url) {
   await guest.click('[data-pile="0"]');
   assert.match(await guest.innerText('#modal'), /из 27/);
   await guest.click('#close');
+  await host.click('.handcard[data-redux="3"]');
   await host.click('.team0 .lane.target', { position: { x: 12, y: 12 } });
   await guest.waitForSelector('#pass:enabled');
   assert.equal(await guest.locator('.lane.frost').count(), 2);
@@ -113,8 +118,8 @@ async function run(browser, url) {
   await host.click('#pass');
   // Гость возвращает Фрингилью в руку. Ведущий видит на её месте чучело.
   await guest.waitForSelector('#pass:enabled');
-  await guest.click('.handcard.chosen[data-redux="208"]');
-  await guest.click('#playCard');
+  await guest.click('.handcard[data-redux="208"]');
+  await guest.click('.team1 .lane.r1.target', { position: { x: 12, y: 12 } });
   await guest.waitForSelector('.team1 .unit[data-redux="208"]');
   await guest.waitForSelector('#pass:enabled');
   await guest.click('.handcard.chosen[data-redux="0"]');
